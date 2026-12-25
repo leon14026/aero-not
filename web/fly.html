@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Fly your own aircraft design in the browser, with the physics of the real shape.">
+<meta name="theme-color" content="#16324a">
+<title>Aeronaut: fly it</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="fly.css">
+</head>
+<body class="game">
+<header>
+  <div class="brand"><div><h1>Aeronaut: fly it</h1><p id="who">Loading</p></div></div>
+  <div class="actions">
+    <label class="select"><span class="sr">Fly an example</span><select id="examples"><option value="">Examples</option></select></label>
+    <button id="open">Open</button>
+    <a class="button" id="checker" href="./">Back to the checker</a>
+    <input id="file" type="file" accept=".json,application/json" hidden>
+  </div>
+</header>
+<main id="stage">
+  <canvas id="sky" role="img" aria-label="View from behind the aircraft"></canvas>
+  <dl id="dials" hidden>
+    <div><dt>Speed</dt><dd id="speed"></dd></div><div><dt>Height</dt><dd id="height"></dd></div>
+    <div><dt>Throttle</dt><dd id="power"></dd></div><div><dt>Hoops</dt><dd id="hoops"></dd></div><div><dt>Time</dt><dd id="clock"></dd></div>
+  </dl>
+  <p id="alarm" role="status"></p>
+  <div id="stick" class="touch" aria-hidden="true"><i></i></div>
+  <label id="lever" class="touch"><span class="sr">Throttle</span><input type="range" min="0" max="100" aria-label="Throttle"></label>
+  <section id="card" aria-live="polite">
+    <h2 id="cardTitle">Getting your aircraft ready</h2>
+    <p id="cardText">The first visit downloads about 48 MB, then your browser keeps it.</p>
+    <progress id="progress" max="100" value="0"></progress>
+    <div id="setup" hidden>
+      <div class="pick">
+        <div class="views" role="group" aria-label="Wind"><button data-wind="calm" aria-pressed="false">Calm</button><button data-wind="breeze" aria-pressed="true">Breeze</button><button data-wind="gusty" aria-pressed="false">Gusty</button></div>
+        <label><input type="checkbox" id="help" checked> Hold the wings steady for me</label>
+        <label><input type="checkbox" id="pull"> Pull back to climb, like a real stick</label>
+      </div>
+      <button id="go" class="main">Fly</button>
+      <table class="keys"><tbody>
+        <tr><th scope="row">Up / Down</th><td>Nose up / nose down</td></tr><tr><th scope="row">Left / Right</th><td>Bank to turn</td></tr>
+        <tr><th scope="row">W / S</th><td>More / less throttle</td></tr><tr><th scope="row">A / D</th><td>Rudder</td></tr>
+        <tr><th scope="row">Space / R</th><td>Pause / start again</td></tr>
+      </tbody></table>
+      <p id="guesses"></p>
+    </div>
+  </section>
+</main>
+<noscript>The game needs JavaScript.</noscript>
+<script type="module" src="game.js"></script>
+</body>
+</html>

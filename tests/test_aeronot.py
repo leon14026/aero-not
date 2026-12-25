@@ -3,13 +3,14 @@ import json
 import math
 import pathlib
 import re
+import shutil
 import subprocess
 import sys
 
 import numpy as np
 import pytest
 
-from aeronot import airflow, api, physics, referee, report, rules, spec
+from aeronot import airflow, api, flight, physics, referee, report, rules, spec
 from aeronot.rules import CANT, CATASTROPHIC, DYNAMIC, PASS, SLUGGISH
 
 ROOT = pathlib.Path(__file__).parent.parent
@@ -631,3 +632,101 @@ def test_page_uses_the_pinned_solver_versions():
     for line in (ROOT / "requirements-web.txt").read_text().splitlines():
         if line.startswith(("aerosandbox", "neuralfoil")):
             assert line.split()[0] in pins
+
+
+# --- The flying game ---
+
+CESSNA = {"mass_kg": 148, "cruise_speed_ms": 21.7, "cg_x_m": 0.4, "length_m": 8.28, "body_depth_m": 1.3,
+          "wing": {"span_m": 10.92, "root_chord_m": 1.63, "tip_chord_m": 1.33, "airfoil": "naca2412",
+                   "dihedral_deg": 1.73, "incidence_deg": 1.5},
+          "tail": {"span_m": 3.45, "chord_m": 0.97, "x_m": 4.7, "incidence_deg": -2},
+          "fin": {"height_m": 1.564, "chord_m": 1.109, "x_m": 4.3}}
+
+
+def test_turning_forces_of_a_cessna_172_are_close_to_published():
+    """Published values: FlightGear's UIUC Cessna 172 model. Roll from slip is left out: the published -0.089 includes
+    the high wing sitting on the body, which this solver does not see (it gives about half).
+    Light and slow here, so that it flies at the published lift coefficient, 0.31."""
+    m = flight.model(d := spec.parse(CESSNA), physics.analyse(d))
+    assert m["CL_0"] + m["CL_alpha"] * m["alpha"] == pytest.approx(0.31, abs=0.02)
+    for name, published, within in (("Cl_p", -0.47, 0.15), ("Cl_r", 0.096, 0.3), ("Cn_r", -0.099, 0.15), ("Cn_beta", 0.065, 0.15),
+                                    ("CY_beta", -0.31, 0.15), ("Cm_q", -12.4, 0.25)):
+        assert m[name] == pytest.approx(published, rel=within), name
+
+
+def game(raw, script):
+    """Run a few lines of JavaScript with the game's own motion code and this design's numbers (m)."""
+    if not shutil.which("node"):
+        pytest.skip("Node.js is not installed")
+    answer = json.loads(api.handle("fly", json.dumps(raw)))
+    assert answer["ok"], answer
+    code = (f"import * as f from {json.dumps((ROOT / 'web/flight.js').as_uri())};\nconst m = {json.dumps(answer['model'])}, still = [0, 0, 0];\n"
+            f"const hold = {{ pitch: 0, roll: 0, yaw: 0, throttle: m.throttle }};\n{script}")
+    out = subprocess.run(["node", "--input-type=module", "-e", code], capture_output=True, text=True, check=True, timeout=60)
+    return json.loads(out.stdout)
+
+
+def example(name):
+    return json.loads((ROOT / "examples" / f"{name}.json").read_text())
+
+
+HANDS_OFF = """const s = f.launch(m, 300); s.w[1] = 0.3; let worst = 0;
+for (let i = 0; i < 600 && s.state === "flying"; i++) { f.fly(m, s, hold, still, 1 / 60); worst = Math.max(worst, Math.abs(f.angles(s.q).pitch)); }
+console.log(JSON.stringify({ worst, speed: s.speed, height: -s.at[2] }));"""
+
+
+@pytest.mark.parametrize("name", ["trainer", "two_kilo_drone"])
+def test_a_good_design_flies_itself_after_a_bump(name):
+    end = game(example(name), HANDS_OFF)
+    assert end["worst"] < 0.35 and abs(end["height"] - 300) < 30
+    assert end["speed"] == pytest.approx(example(name)["cruise_speed_ms"], rel=0.2)
+
+
+def test_a_tail_heavy_design_runs_away():
+    assert game(example("tail_heavy"), HANDS_OFF)["worst"] > 0.8
+
+
+def test_the_nose_moves_as_the_checker_says():
+    """Nudge the nose angle and the pitch rate in the game's own forces, and work out the swing from the change.
+    The game leaves out the late downwash on the tail, so its nose settles a little less firmly than the checker's best guess."""
+    raw = TRAINER | {"length_m": 1.2}
+    d = spec.parse(raw)
+    move = physics.motion(d, physics.analyse(d))
+    lift, twist, damp = game(raw, """const at = (angle, rate) => { const s = f.launch(m), V = m.cruise_speed, a = m.alpha + angle; s.v = [V * Math.cos(a), 0, V * Math.sin(a)]; s.w[1] = rate;
+  const g = f.forces(m, s, hold, still); return [-g.force[2] / (m.mass * V), g.moment[1] / m.inertia[1]]; };
+const [z, y] = at(0, 0), [z1, y1] = at(0.001, 0), [, y2] = at(0, 0.001); console.log(JSON.stringify([(z1 - z) * 1000, (y1 - y) * 1000, (y2 - y) * 1000]));""")
+    speed = math.sqrt(-twist - lift * damp)
+    assert speed == pytest.approx(move["speed"][1], rel=0.1)
+    assert 0.65 < (lift - damp) / (2 * speed) / move["damping"][1] <= 1.02
+
+
+def test_the_hoop_course_can_be_flown():
+    pilot = """const s = f.launch(m), hoops = f.course(m); let k = 0;
+while (s.state === "flying" && s.time < 120 && k < hoops.length) {
+  const o = hoops[k], a = f.angles(s.q), way = Math.atan2(o.at[1] - s.at[1], o.at[0] - s.at[0]) - a.yaw, turn = Math.atan2(Math.sin(way), Math.cos(way));
+  const up = s.at[2] - o.at[2], from = [...s.at], want = f.clamp(up * 0.03, -0.25, 0.25);
+  f.fly(m, s, { pitch: f.clamp((want - a.pitch) * 1.2 - s.w[1] * 0.15 + Math.abs(a.roll) * 0.15, -0.5, 0.5), roll: f.levelWings(m, s, f.clamp(turn * 1.6, -1, 1)),
+    yaw: 0, throttle: f.clamp(m.throttle + 0.15 + up * 0.03, 0, 1) }, still, 1 / 60);
+  if (f.through(o, from, s.at)) k++;
+}
+console.log(JSON.stringify([k, hoops.length]));"""
+    done, hoops = game(TRAINER, pilot)
+    assert done == hoops
+
+
+def test_the_game_says_what_it_made_up():
+    for fin, words in ((None, "the fin, because none was given"), ({"height_m": 0}, "a fin, because this design has none")):
+        raw = {k: v for k, v in TRAINER.items() if k != "fin"} | ({"fin": fin} if fin else {})
+        model = json.loads(api.handle("fly", json.dumps(raw)))["model"]
+        assert model["guesses"][0] == words and model["shape"]["fin.height_m"] > 0
+
+
+def test_the_game_refuses_a_design_the_solver_cannot_cover():
+    answer = json.loads(api.handle("fly", json.dumps(TRAINER | {"mass_kg": 0.05})))
+    assert not answer["ok"] and "outside what the model covers" in answer["problems"][0]
+
+
+def test_a_design_far_too_heavy_falls_in_the_game_too():
+    raw = TRAINER | {"mass_kg": 40}
+    assert referee.check(spec.parse(raw))["verdict"] == CATASTROPHIC
+    assert game(raw, HANDS_OFF)["height"] < 150

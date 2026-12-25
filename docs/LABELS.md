@@ -89,6 +89,10 @@ They are for looking at. No label uses them.
 - **Air around the wing:** a slice through the wing, with speed or pressure contours. A second method (Hess and Smith panels) works this out, with the wing section turned until it lifts as much as that part of the wing does in the main solver. It matches the exact answer for a cylinder, and comes within about 2% of the exact lift of a Joukowski airfoil, a hard case with an infinitely thin back edge.
 - **What they leave out:** friction. So there is no wake, no turbulence, no flow breaking away, and no body or propeller. A full flow simulation such as Ansys Fluent or SolidWorks Flow Simulation shows those, and takes minutes to hours instead of a second.
 
+## The flying game
+
+It decides no label. The solver gives the lift, stability and damping, and the page only adds the forces up through time. Against published Cessna 172 values, its roll damping, yaw damping, yaw stiffness and side force are within 15%, pitch damping within 25% and roll from turning within 30%. Roll from a sideways slip comes out about half, because the solver does not see a high wing sitting on the body. The game leaves out the late arrival of the wing's downwash at the tail, so the nose settles a little less firmly than in the checker. Control strength, sideways weight spread, thrust with speed, and flight after the stall are OURS.
+
 ## What is our own judgement
 
 The 80% line for straightening. The upper static margin line of 30, the 3 m/s gust, the 8 and 15 degree tail limits, the 1.5 thrust ratio, the exact nose-speed lines, and the label names. Small aircraft have no agreed standard, and early flight tests suggest that full-size limits do not carry over directly to them.
