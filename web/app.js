@@ -7,7 +7,7 @@ const make = (tag, props = {}, ...kids) => {
   return e;
 };
 const css = (v) => (v === "CAN'T SAY" ? "CANT" : v);
-const say = (v) => (v === "CAN'T SAY" ? "Can’t say" : v[0] + v.slice(1).toLowerCase());
+const tidy = (t) => t.replace("'", "’");
 const num = (x) => (x === null ? "n/a" : Math.abs(x) >= 1000 ? Math.round(x).toLocaleString("en") : String(Number(x.toPrecision(3))));
 const STORE = "aeronaut.design";
 
@@ -164,15 +164,14 @@ function show(answer) {
   $("npKey").hidden = !answer.ok;
   if (!answer.ok) return showProblems(box, answer);
 
-  const r = answer.result, count = (v) => r.checks.filter((c) => c.verdict === v).map((c) => c.title.toLowerCase());
+  const r = answer.result, list1 = (ok) => r.checks.filter(ok).map((c) => c.title.replace(/^./, (x) => x.toLowerCase())).join(", ");
   const why = r.outside_model.length ? "This design is outside what the model covers, so no check can be trusted."
-    : r.verdict === "PASS" ? `All ${r.checks.length} checks clear their limits, even at the bad end of their ranges.`
-    : r.verdict === "FAIL" ? `Fails on: ${count("FAIL").join(", ")}.`
-    : `Too close to call: ${count("CAN'T SAY").join(", ")}.`;
-  box.append(make("div", { className: "headline" }, make("h2", { className: css(r.verdict), textContent: say(r.verdict) }), make("p", { textContent: why })));
+    : r.verdict === "PASS" ? r.meaning
+    : `${tidy(r.meaning)} Because of: ${list1((c) => c.verdict === r.verdict && c.certain === r.certain)}.`;
+  box.append(make("div", { className: "headline" }, make("h2", { className: css(r.verdict), textContent: tidy(r.words) }), make("p", { textContent: why })));
   if (r.outside_model.length) box.append(make("ul", { className: "reasons" }, ...r.outside_model.map((t) => make("li", { textContent: t }))));
   for (const c of r.checks) box.append(row(c));
-  box.append(make("p", { className: "key", textContent: "Each bar is the likely range, with a tick at the best guess. The shaded zone is where the design needs to be. Ranges for airfoil lift and drag come from wind tunnel tests; the rest are engineering estimates." }));
+  box.append(make("p", { className: "key", textContent: "Each bar is the likely range, with a tick at the best guess. The shaded zone is where it passes. Ranges for airfoil lift and drag come from wind tunnel tests; the rest are engineering estimates." }));
 
   const n = r.numbers, bare = r.drag_known ? "" : ", no body";
   const facts = [["Stall speed", num(n.stall_speed_ms) + " m/s"], ["Angle of attack in cruise", num(n.alpha_cruise_deg) + "°"],
@@ -183,7 +182,7 @@ function show(answer) {
   for (const [k, v] of facts) list.append(make("dt", { textContent: k }), make("dd", { textContent: v }));
   const notes = make("div", {}, make("h3", { textContent: "Not checked" }),
     make("p", { textContent: r.not_checked.join("; ").replace(/^./, (c) => c.toUpperCase()) + "." }));
-  if (r.assumed.length) notes.append(make("p", { className: "guessed", textContent: `Guessed: ${r.assumed.map((k) => (/^(wing|tail)/.exec(k)?.[0] ?? "") + " " + (inputs[k]?.label.toLowerCase() ?? k)).join(", ").replace(/ +/g, " ").trim()}. The verdict is only as good as these.` }));
+  if (r.assumed.length) notes.append(make("p", { className: "guessed", textContent: `Guessed: ${r.assumed.map((k) => (/^(wing|tail)/.exec(k)?.[0] ?? "") + " " + (inputs[k]?.label.toLowerCase() ?? k)).join(", ").replace(/ +/g, " ").trim()}. The label is only as good as these.` }));
   box.append(make("div", { className: "after" }, make("div", {}, make("h3", { textContent: "Key numbers" }), list), notes));
 
   const stress = make("button", { type: "button", className: "main", textContent: "Run stress test" });
@@ -231,30 +230,34 @@ function svg(tag, attrs, text) {
   if (text !== undefined) e.textContent = text;
   return e;
 }
-const FILL = { PASS: "#17704c", FAIL: "#b3261e", CANT: "url(#hatch)" };
+const FILL = { PASS: "#17704c", SLUGGISH: "#5a4fa3", DYNAMIC: "#c2570c", CATASTROPHIC: "#b3261e", CANT: "url(#hatch)" };
 function row(c) {
-  const limit = c.min !== null && c.max !== null ? `${num(c.min)} to ${num(c.max)}` : c.min !== null ? `at least ${num(c.min)}` : `at most ${num(c.max)}`;
+  const pass = c.scale.find((z) => z.label === "PASS"), { from, to } = pass;
+  const limit = from !== null && to !== null ? `${num(from)} to ${num(to)}` : from !== null ? `at least ${num(from)}` : `at most ${num(to)}`;
   const unit = c.unit === "x" ? "×" : c.unit === "deg" ? "°" : c.unit === "% chord" ? "% of chord" : " " + c.unit;
   const el = make("div", { className: "check" },
-    make("h3", { textContent: c.title }, make("span", { textContent: `Needs ${limit}${unit}` })),
-    bar(c, limit), make("strong", { className: css(c.verdict), textContent: say(c.verdict) }));
+    make("h3", { textContent: c.title }, make("span", { textContent: `Pass: ${limit}${unit}` })),
+    bar(c, limit), make("strong", { className: css(c.verdict), textContent: tidy(c.words) }));
   if (c.note) el.append(make("p", { className: "note", textContent: c.note }));
   return el;
 }
 function bar(c, limit) {
-  const s = svg("svg", { class: "bar", role: "img", "aria-label": c.best === null ? "No number available" : `Best guess ${num(c.best)}, likely between ${num(c.low)} and ${num(c.high)}. Needs ${limit}.` });
+  const s = svg("svg", { class: "bar", role: "img", "aria-label": c.best === null ? "No number available" : `Best guess ${num(c.best)}, likely between ${num(c.low)} and ${num(c.high)}. Passes at ${limit}. ${c.words}.` });
   if ([c.low, c.best, c.high].includes(null)) return s;
-  const marks = [c.low, c.high, c.min, c.max].filter((v) => v !== null);
+  const edges = c.scale.map((z) => z.from).filter((v) => v !== null), pass = c.scale.find((z) => z.label === "PASS");
+  // Show the pass zone, plus any other line close enough to matter.
+  const near = edges.filter((v) => v === pass.from || v === pass.to || (v >= c.low - (c.high - c.low) && v <= c.high + (c.high - c.low)));
+  const marks = [c.low, c.high, ...near];
   let a = Math.min(...marks), b = Math.max(...marks);
   const pad = (b - a) * 0.13 || 1; a -= pad; b += pad;
   const at = (v) => (v - a) / (b - a) * 100, pc = (v) => v.toFixed(2) + "%";
-  const lo = c.min === null ? 0 : at(c.min), hi = c.max === null ? 100 : at(c.max);
+  const lo = pass.from === null ? 0 : at(pass.from), hi = pass.to === null ? 100 : at(pass.to);
   s.append(svg("defs", {}));
-  s.firstChild.innerHTML = '<pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="#e2ad35"/><rect width="2.6" height="7" fill="#7d5700"/></pattern>';
+  s.firstChild.innerHTML = '<pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="#b9c4cc"/><rect width="2.6" height="7" fill="#4a5a66"/></pattern>';
   s.append(svg("rect", { x: 0, y: 17, width: "100%", height: 12, fill: "#d3dee5" }),
     svg("rect", { x: pc(lo), y: 17, width: pc(hi - lo), height: 12, fill: "#a9c3d3" }));
-  s.append(svg("rect", { x: pc(at(c.low)), y: 17, width: pc(Math.max(at(c.high) - at(c.low), 0.6)), height: 12, fill: FILL[css(c.verdict)] }));
-  for (const v of [c.min, c.max]) if (v !== null) {
+  s.append(svg("rect", { x: pc(at(c.low)), y: 17, width: pc(Math.max(at(c.high) - at(c.low), 0.6)), height: 12, fill: FILL[css(c.verdict)], opacity: c.certain ? 1 : 0.72 }));
+  for (const v of near) {
     s.append(svg("line", { x1: pc(at(v)), x2: pc(at(v)), y1: 12, y2: 34, stroke: "#16324a", "stroke-width": 2 }),
       svg("text", { x: pc(at(v)), y: 45, "text-anchor": "middle", class: "lim" }, num(v)));
   }
@@ -266,12 +269,12 @@ function bar(c, limit) {
 function stressTable(rows) {
   const body = make("tbody");
   for (const r of rows) {
-    const worst = r.checks.filter((c) => c.verdict === r.verdict && c.verdict !== "PASS").map((c) => c.title);
+    const worst = r.checks.filter((c) => c.verdict === r.verdict && c.certain === r.certain && c.verdict !== "PASS").map((c) => c.title);
     const th = make("th", { textContent: r.scenario }); th.scope = "row";
-    body.append(make("tr", {}, th, make("td", {}, make("strong", { className: css(r.verdict), textContent: say(r.verdict) })),
+    body.append(make("tr", {}, th, make("td", {}, make("strong", { className: css(r.verdict), textContent: tidy(r.words) })),
       make("td", { textContent: r.outside_model.length ? "Outside what the model covers" : worst.join(", ") || "Nothing" })));
   }
-  const head = make("tr", {}, ...["Scenario", "Verdict", "Decided by"].map((t) => make("th", { textContent: t, scope: "col" })));
+  const head = make("tr", {}, ...["Scenario", "Label", "Decided by"].map((t) => make("th", { textContent: t, scope: "col" })));
   return make("div", {}, make("h3", { textContent: "Stress test" }), make("table", {}, make("thead", {}, head), body));
 }
 

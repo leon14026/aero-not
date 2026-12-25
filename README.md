@@ -2,9 +2,19 @@
 
 **Aero, or not?** A design referee for small fixed-wing aircraft, such as student competition planes and drones.
 
-Describe an aircraft and get one of three answers: **PASS**, **FAIL** or **CAN'T SAY**. Claude does the talking. Fixed, tested code does every calculation, so the same design gets the same verdict.
+Describe an aircraft and get a label for how it would fly:
 
-"CAN'T SAY" is the point. Aerodynamic models give a confident number even where they are wrong, so every check here has an error range, and a design that only passes inside that range does not pass.
+| | |
+|---|---|
+| **Pass** | Steady, with margin to spare |
+| **Sluggish** | Flies, but slow to respond or short of power |
+| **Dynamic** | Flies, but lively and close to its limits |
+| **Catastrophic** | Cannot hold steady flight as designed |
+| **Can't say** | The model cannot rule out a serious problem |
+
+Claude or the web page does the talking. Fixed, tested code does every calculation, so the same design gets the same label. [What the labels mean, and where they come from](docs/LABELS.md).
+
+Aerodynamic models give a confident number even where they are wrong. So every check here has an error range, and a design whose range crosses a line is called "possibly" sluggish or dynamic instead of a clean Pass.
 
 ## Use it in the browser
 

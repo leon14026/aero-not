@@ -1,23 +1,47 @@
-"""Every limit and error band the referee uses, in one place.
+"""Every label, limit and error band the referee uses, in one place.
 
-Each check gives a range (low, best guess, high), not one number:
-  whole range meets the limit  -> PASS
-  whole range breaks the limit -> FAIL
-  the limit is inside the range -> CAN'T SAY
+Each check gives a range (low, best guess, high), not one number, and a scale cut
+into labels. See docs/LABELS.md for what they mean and where they come from.
+
+  range inside one label               -> that label
+  range touches PASS and one other     -> "Possibly" that other label
+  range touches CATASTROPHIC and more  -> CAN'T SAY, so a possible disaster is never hidden
 
 Bands marked MEASURED come from wind tunnel tests (docs/VALIDATION.md). Bands marked
 ASSUMED are engineering judgement. Replacing those is in docs/BACKLOG.md.
 """
 
-# --- Limits. A design's "requirements" block can override those in DEFAULTS. ---
+PASS, SLUGGISH, DYNAMIC, CATASTROPHIC, CANT = "PASS", "SLUGGISH", "DYNAMIC", "CATASTROPHIC", "CAN'T SAY"
+INF = float("inf")
+
+# --- Where PASS begins and ends. A design's "requirements" block can override these. ---
 DEFAULTS = {
-    "speed_ratio_min": 1.3,        # cruise speed / stall speed
-    "static_margin_min_pct": 5.0,  # % of mean chord; below this it is twitchy
-    "static_margin_max_pct": 30.0, # above this it is nose-heavy and sluggish
-    "gust_ms": 3.0,                # upward gust that must not stall the wing
-    "thrust_ratio_min": 1.5,       # available thrust / cruise drag
+    "speed_ratio_min": 1.3,        # cruise speed / stall speed. The FAA's classic approach margin
+    "static_margin_min_pct": 5.0,  # % of mean chord. Bottom of the ideal range in MIT's design notes
+    "static_margin_max_pct": 30.0, # OURS: between MIT's ideal (15) and "undesirable" (40)
+    "gust_ms": 3.0,                # OURS: an upward gust that should not stall the wing
+    "thrust_ratio_min": 1.5,       # OURS: available thrust / cruise drag
 }
-TRIM_LIMIT_DEG = 8.0               # tail angle change needed for level flight
+TRIM_PASS_DEG, TRIM_MAX_DEG = 8.0, 15.0  # OURS: tail angle change needed for level flight
+
+
+def scales(lim, max_stall_speed=None):
+    """The labels along each check's scale, as (from, to, label)."""
+    return {
+        "speed_ratio": [(-INF, 1.0, CATASTROPHIC), (1.0, lim["speed_ratio_min"], DYNAMIC),
+                        (lim["speed_ratio_min"], INF, PASS)],
+        "stall_speed": [(-INF, max_stall_speed, PASS), (max_stall_speed, INF, DYNAMIC)] if max_stall_speed else [],
+        "gust": [(-INF, 1.0, DYNAMIC), (1.0, INF, PASS)],
+        "stability": [(-INF, 0.0, CATASTROPHIC), (0.0, lim["static_margin_min_pct"], DYNAMIC),
+                      (lim["static_margin_min_pct"], lim["static_margin_max_pct"], PASS),
+                      (lim["static_margin_max_pct"], INF, SLUGGISH)],
+        "trim": [(-INF, -TRIM_MAX_DEG, CATASTROPHIC), (-TRIM_MAX_DEG, -TRIM_PASS_DEG, SLUGGISH),
+                 (-TRIM_PASS_DEG, TRIM_PASS_DEG, PASS), (TRIM_PASS_DEG, TRIM_MAX_DEG, SLUGGISH),
+                 (TRIM_MAX_DEG, INF, CATASTROPHIC)],
+        "thrust": [(-INF, 1.0, CATASTROPHIC), (1.0, lim["thrust_ratio_min"], SLUGGISH),
+                   (lim["thrust_ratio_min"], INF, PASS)],
+    }
+
 
 # --- Error bands: real value divided by model value ---
 # MEASURED: eight airfoils for lift, nine for drag. The model gets much worse at low Reynolds number.
@@ -43,7 +67,7 @@ def max_lift_band(reynolds):
     return low * WING_LIFT[0], high * WING_LIFT[1]
 
 
-# --- Where the physics is trusted. Outside this, no check may say PASS or FAIL. ---
+# --- Where the physics is trusted. Outside this, every check says CAN'T SAY. ---
 RE_MIN, RE_MAX = 8.0e4, 6.0e6      # wing Reynolds number at stall speed / at cruise
 MACH_MAX = 0.3
 ASPECT_RATIO_MIN = 4.0

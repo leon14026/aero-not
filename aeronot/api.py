@@ -16,7 +16,7 @@ def handle(kind, text):
         if kind == "stress":
             rows = referee.stress(d)
             return json.dumps({"ok": True, "report": report.render_stress(d["name"], rows),
-                               "rows": [{"scenario": t, "verdict": r["verdict"], "outside_model": r["outside_model"],
+                               "rows": [{"scenario": t, "verdict": r["verdict"], "certain": r["certain"], "words": r["words"], "outside_model": r["outside_model"],
                                          "checks": r["checks"]} for t, r in rows]})
     except json.JSONDecodeError as e:
         return json.dumps({"ok": False, "problems": [f"Not valid JSON: line {e.lineno}, {e.msg}."], "questions": []})

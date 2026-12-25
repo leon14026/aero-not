@@ -5,7 +5,7 @@ Short sprints. Each one ends with something usable.
 ## Sprint 1: check a design from a chat (0.1, done)
 
 - [x] Design file with clear questions for anything missing
-- [x] Five checks with error ranges and three verdicts
+- [x] Five checks with error ranges and three answers
 - [x] Stress test with fixed scenarios
 - [x] Instructions for Claude in `CLAUDE.md`
 - [x] Tests against NASA tunnel data and a hand calculation
@@ -26,9 +26,9 @@ Short sprints. Each one ends with something usable.
 
 ## Found by trying real aircraft (December 2026)
 
-- [x] A balance point typed in the wrong units is refused with a clear message, instead of a meaningless FAIL
+- [x] A balance point typed in the wrong units is refused with a clear message, instead of a meaningless answer
 - [x] A published research aircraft added as a test
-- [ ] Owner to decide: should a design that is *too* stable (static margin over 30%) be able to FAIL? It is sluggish, not dangerous
+- [x] Behaviour labels instead of pass or fail (0.4, `docs/LABELS.md`). A design that is too stable is now Sluggish, never Catastrophic
 
 ## Next: the ranges still marked ASSUMED
 
@@ -38,7 +38,8 @@ Short sprints. Each one ends with something usable.
 
 ## Later
 
-- [ ] OpenVSP (NASA) as a second opinion: disagreement becomes CAN'T SAY
+- [ ] How it moves, not just whether it is stable: pitch frequency and damping, which would allow real MIL-F-8785C levels (needs weight distribution)
+- [ ] OpenVSP (NASA) as a second opinion: disagreement becomes Can't say
 - [ ] Sideways stability and vertical tail
 - [ ] Propeller and battery: flight time
 - [ ] Design search: find a better wing for a mission

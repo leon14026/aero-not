@@ -9,10 +9,15 @@ import numpy as np
 import pytest
 
 from aeronot import api, physics, referee, report, rules, spec
-from aeronot.referee import CANT, FAIL, PASS, judge
+from aeronot.rules import CANT, CATASTROPHIC, DYNAMIC, PASS, SLUGGISH
 
 ROOT = pathlib.Path(__file__).parent.parent
 TRAINER = json.loads((ROOT / "examples/trainer.json").read_text())
+
+RESEARCH_DRONE = {"mass_kg": 0.85, "cruise_speed_ms": 8.5, "cg_x_m": 0.10,
+    "wing": {"span_m": 1.26, "root_chord_m": 0.25, "tip_chord_m": 0.25, "airfoil": "naca2412",
+             "incidence_deg": 6.1, "dihedral_deg": 10},
+    "tail": {"span_m": 0.44, "chord_m": 0.175, "x_m": 0.70, "incidence_deg": 4.9}}  # arXiv 2511.18764
 
 
 def design(**changes):
@@ -76,10 +81,7 @@ def test_neutral_point_matches_textbook_formula():
 def test_neutral_point_matches_a_published_aircraft():
     """A research UAV that flew. Its authors give 0.132 m and 0.127 m (arXiv 2511.18764, Eq. S29 and Table S6).
     They used another vortex lattice code (AVL), so this checks our set-up, not the method itself."""
-    d = spec.parse({"mass_kg": 0.85, "cruise_speed_ms": 8.5, "cg_x_m": 0.10,
-                    "wing": {"span_m": 1.26, "root_chord_m": 0.25, "tip_chord_m": 0.25, "airfoil": "naca2412",
-                             "incidence_deg": 6.1, "dihedral_deg": 10},
-                    "tail": {"span_m": 0.44, "chord_m": 0.175, "x_m": 0.70, "incidence_deg": 4.9}})
+    d = spec.parse(RESEARCH_DRONE)
     n = physics.analyse(d)
     assert abs(n["neutral_point_x_m"] - 0.13) < 0.01
     assert abs(n["alpha_cruise_deg"]) < 1 and abs(n["tail_trim_deg"]) < 1.5  # designed to cruise level
@@ -123,12 +125,45 @@ def test_drag_parts_add_up():
 
 # --- The verdict rules ---
 
-@pytest.mark.parametrize("low,high,lo,hi,want", [
-    (2, 3, 1, None, PASS), (0, 0.5, 1, None, FAIL), (0.5, 2, 1, None, CANT),
-    (1, 2, None, 3, PASS), (4, 5, None, 3, FAIL), (2, 4, None, 3, CANT),
-    (6, 20, 5, 30, PASS), (-5, 2, 5, 30, FAIL), (31, 40, 5, 30, FAIL), (float("nan"), 1, 0, None, CANT)])
-def test_judge(low, high, lo, hi, want):
-    assert judge(low, high, lo, hi) == want
+SCALES = rules.scales(rules.DEFAULTS, 8.0)
+
+
+@pytest.mark.parametrize("key,low,high,want,certain", [
+    ("stability", 6, 20, PASS, True), ("stability", 31, 45, SLUGGISH, True), ("stability", 1, 4, DYNAMIC, True),
+    ("stability", -9, -1, CATASTROPHIC, True), ("stability", 25, 35, SLUGGISH, False), ("stability", 2, 12, DYNAMIC, False),
+    ("stability", -1, 4, CANT, True), ("stability", -1, 9, CANT, True), ("stability", 2, 33, CANT, True),
+    ("speed_ratio", 1.3, 2, PASS, True), ("speed_ratio", 1.1, 1.2, DYNAMIC, True), ("speed_ratio", 0.8, 0.9, CATASTROPHIC, True),
+    ("speed_ratio", 0.9, 1.1, CANT, True), ("gust", 0.5, 0.9, DYNAMIC, True), ("trim", -9, -8.5, SLUGGISH, True),
+    ("trim", 16, 20, CATASTROPHIC, True), ("trim", -20, -16, CATASTROPHIC, True), ("thrust", 1.1, 1.4, SLUGGISH, True),
+    ("thrust", 0.0, 5, CANT, True), ("stall_speed", 6, 7, PASS, True), ("stall_speed", 9, 10, DYNAMIC, True),
+    ("gust", float("nan"), 1, CANT, True)])
+def test_judge(key, low, high, want, certain):
+    assert referee.judge(low, high, SCALES[key]) == (want, certain)
+
+
+def test_scales_have_no_gaps():
+    for scale in SCALES.values():
+        assert scale[0][0] == -rules.INF and scale[-1][1] == rules.INF
+        assert all(a[1] == b[0] for a, b in zip(scale, scale[1:]))
+
+
+def test_most_serious_label_wins():
+    def top(*pairs):
+        return referee.overall([{"verdict": v, "certain": c} for v, c in pairs])
+    assert top((PASS, True), (CANT, True), (CATASTROPHIC, True)) == (CATASTROPHIC, True)
+    assert top((DYNAMIC, True), (CANT, True)) == (CANT, True)
+    assert top((DYNAMIC, False), (SLUGGISH, True)) == (SLUGGISH, True)
+    assert top((PASS, True), (DYNAMIC, False)) == (DYNAMIC, False)
+
+
+def test_too_stable_is_sluggish_never_catastrophic():
+    d = design(tail__span_m=1.1, tail__chord_m=0.22)
+    assert verdicts(referee.check(d))["stability"] == SLUGGISH
+
+
+def test_a_real_drone_that_flew_is_not_called_catastrophic():
+    d = spec.parse(RESEARCH_DRONE)
+    assert referee.check(d)["words"] == "Possibly dynamic"
 
 
 def test_good_trainer_passes():
@@ -136,13 +171,13 @@ def test_good_trainer_passes():
     assert r["verdict"] == PASS, verdicts(r)
 
 
-def test_tail_heavy_fails_on_stability():
-    assert verdicts(referee.check(design(cg_x_m=0.18)))["stability"] == FAIL
+def test_tail_heavy_is_catastrophic():
+    assert verdicts(referee.check(design(cg_x_m=0.18)))["stability"] == CATASTROPHIC
 
 
-def test_overloaded_fails_on_speed():
-    r = referee.check(design(mass_kg=9))
-    assert verdicts(r)["speed_ratio"] == FAIL and r["verdict"] == FAIL
+def test_overloaded_is_catastrophic():
+    r = referee.check(design(mass_kg=16))
+    assert verdicts(r)["speed_ratio"] == CATASTROPHIC and r["verdict"] == CATASTROPHIC
 
 
 def test_unknown_fuselage_drag_can_never_pass_thrust():
@@ -150,7 +185,7 @@ def test_unknown_fuselage_drag_can_never_pass_thrust():
     assert verdicts(r)["thrust"] == CANT
 
 
-def test_outside_the_model_nothing_passes_or_fails():
+def test_outside_the_model_every_check_says_so():
     r = referee.check(design(wing__span_m=0.6, cg_x_m=0.18))
     assert r["outside_model"] and set(verdicts(r).values()) == {CANT}
 
@@ -166,7 +201,7 @@ def test_missing_inputs_become_questions():
 
 
 @pytest.mark.parametrize("change", [{"mass_kg": 1600}, {"mass_kg": "1.6"}, {"mass_kg": True},
-                                    {"masss": 1}, {"assumed": ["cg"]}, {"wing__tip_chord_m": 0.5}])
+                                    {"masss": 1}, {"assumed": ["cg"]}, {"requirements": {"static_margin_min_pct": 40}}, {"wing__tip_chord_m": 0.5}])
 def test_bad_inputs_are_refused(change):
     with pytest.raises(spec.SpecError):
         design(**change)
@@ -192,7 +227,7 @@ def test_balance_point_outside_the_aircraft_is_a_units_question(cg):
 def test_impossible_balance_is_explained():
     r = referee.check(design(cg_x_m=-1.0, cruise_speed_ms=10))
     trim = next(c for c in r["checks"] if c["key"] == "trim")
-    assert trim["verdict"] == FAIL and trim["note"] and r["numbers"]["drag_n"] is None
+    assert trim["verdict"] == CATASTROPHIC and trim["note"] and r["numbers"]["drag_n"] is None
     assert "n/a N" not in report.render(r)
 
 

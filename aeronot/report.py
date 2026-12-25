@@ -6,22 +6,23 @@ def _n(x, digits=3):
 
 
 def _limit(c):
-    if c["min"] is not None and c["max"] is not None:
-        return f"{_n(c['min'])} to {_n(c['max'])}"
-    return f"at least {_n(c['min'])}" if c["min"] is not None else f"at most {_n(c['max'])}"
+    a, b = next((x["from"], x["to"]) for x in c["scale"] if x["label"] == "PASS")
+    if a is not None and b is not None:
+        return f"{_n(a)} to {_n(b)}"
+    return f"at least {_n(a)}" if a is not None else f"at most {_n(b)}"
 
 
 def render(r):
     n = r["numbers"]
-    out = [f"# {r['name']}: {r['verdict']}", ""]
+    out = [f"# {r['name']}: {r['words']}", "", r["meaning"], ""]
     for x in r["outside_model"]:
         out.append(f"- Outside what the model covers: {x}")
     if r["outside_model"]:
         out.append("")
-    out += ["| Check | Best guess | Likely range | Needs | Verdict |", "|---|---|---|---|---|"]
+    out += ["| Check | Best guess | Likely range | To pass | Label |", "|---|---|---|---|---|"]
     for c in r["checks"]:
         out.append(f"| {c['title']} ({c['unit']}) | {_n(c['best'])} | {_n(c['low'])} to {_n(c['high'])} "
-                   f"| {_limit(c)} | {c['verdict']} |")
+                   f"| {_limit(c)} | {c['words']} |")
     out += [f"\nNote: {c['note']}" for c in r["checks"] if c["note"]]
     drag = "" if r["drag_known"] else " (wing and tail only, no fuselage)"
     out += ["", "## Key numbers", "",
@@ -34,7 +35,7 @@ def render(r):
             f"- Wing area: {_n(n['wing_area_m2'])} m2, aspect ratio {_n(n['aspect_ratio'])}, "
             f"Reynolds number {_n(n['reynolds_cruise'])}", ""]
     if r["assumed"]:
-        out += [f"**Guessed inputs:** {', '.join(r['assumed'])}. The verdict is only as good as these.", ""]
+        out += [f"**Guessed inputs:** {', '.join(r['assumed'])}. The label is only as good as these.", ""]
     if r["defaults"]:
         out += [f"Defaults used: {', '.join(r['defaults'])}.", ""]
     out += ["Not checked: " + "; ".join(r["not_checked"]) + ".", "",
@@ -45,9 +46,9 @@ def render(r):
 
 def render_stress(name, rows):
     keys = [c["key"] for c in rows[0][1]["checks"]]
-    out = [f"# {name}: stress test", "", "| Scenario | Verdict | " + " | ".join(keys) + " |",
+    out = [f"# {name}: stress test", "", "| Scenario | Label | " + " | ".join(keys) + " |",
            "|" + "---|" * (len(keys) + 2)]
     for title, r in rows:
-        cells = [f"{_n(c['best'])} {c['verdict']}" for c in r["checks"]]
-        out.append(f"| {title} | {r['verdict']} | " + " | ".join(cells) + " |")
+        cells = [f"{_n(c['best'])} {c['words']}" for c in r["checks"]]
+        out.append(f"| {title} | {r['words']} | " + " | ".join(cells) + " |")
     return "\n".join(out)

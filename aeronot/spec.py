@@ -120,6 +120,9 @@ def parse(raw):
             problems.append("The wing tip chord is larger than the root chord. v0.1 does not cover that.")
         if out["tail.x_m"] < out["wing.root_chord_m"]:
             problems.append("The tail starts ahead of the wing's back edge. v0.1 only covers a tail behind the wing.")
+        low, high = (out["requirements.static_margin_" + k] for k in ("min_pct", "max_pct"))
+        if (low if low is not None else 5) >= (high if high is not None else 30):
+            problems.append("The least static margin must be smaller than the most static margin.")
         end = out["tail.x_m"] + out["tail.chord_m"]
         if not -end <= out["cg_x_m"] <= end:
             problems.append(f"'cg_x_m' is {out['cg_x_m']:g} m, which is outside the aircraft (the tail ends at "
