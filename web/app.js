@@ -1,4 +1,5 @@
-import { BANDS, createView } from "./view.js";
+import { slicePanel } from "./slice.js";
+import { BANDS, FLOW, createView } from "./view.js";
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, props = {}, ...kids) => {
@@ -121,6 +122,7 @@ function changed() {
   $("verdict").classList.add("stale");
   try { localStorage.setItem(STORE, file()); } catch { /* private window */ }
   drawing();
+  air = null;
   clearTimeout(timer);
   timer = setTimeout(check, 350);
 }
@@ -148,6 +150,7 @@ async function check() {
   } while (mine !== version);
   busy = false;
   $("result").setAttribute("aria-busy", "false");
+  if (last) getAir();
   const need = drawing().filter((n) => !view.has(n));
   if (need.length) {
     const r = await ask("outline", JSON.stringify(need));
@@ -175,6 +178,7 @@ function show(answer) {
   for (const c of r.checks) box.append(row(c));
   box.append(make("p", { className: "key", textContent: "Each bar is the likely range, with a tick at the best guess. The shaded zone is where it passes. Ranges for airfoil lift and drag come from wind tunnel tests; the rest are engineering estimates." }));
 
+  box.append(airBox);
   const n = r.numbers, bare = r.drag_known ? "" : ", no body";
   const facts = [["Stall speed", num(n.stall_speed_ms) + " m/s"], ["Angle of attack in cruise", num(n.alpha_cruise_deg) + "°"],
     ["Drag in cruise" + bare, num(n.drag_n) + (n.drag_n === null ? "" : " N")], ["Lift-to-drag ratio" + bare, num(n.lift_to_drag)],
@@ -211,6 +215,20 @@ function show(answer) {
   box.append(make("div", { className: "buttons" }, stress, save), out);
 }
 
+// --- The airflow pictures. Asked for after each check, so the label never waits for them. ---
+let air = null, station = "halfway out";
+const swatches = (colours) => make("span", { className: "bands" }, ...colours.map((c) => { const b = make("i"); b.style.background = c; return b; }));
+const panel = slicePanel(make, swatches, num, (where) => { station = where; getAir(); });
+const airBox = panel.box;
+async function getAir() {
+  const mine = version, wanted = station;
+  const r = await ask("air", JSON.stringify({ design: nested(), where: wanted }));
+  if (mine !== version || wanted !== station) return;
+  air = r.ok ? r.air : null;
+  panel.show(air);
+  if (colour === "air") paint(loads, !!last);
+}
+
 // --- The coloured load picture ---
 let loads = null, colour = "cruise";
 function paint(next, checked = true) {
@@ -219,6 +237,17 @@ function paint(next, checked = true) {
   document.querySelectorAll("[data-load]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.load === colour));
   key.hidden = colour === "plain" || !checked;
   key.replaceChildren();
+  view.air(null);
+  if (colour === "air") {
+    view.load(null);
+    if (key.hidden) return;
+    if (!air) { key.append(make("span", { textContent: loads ? "Tracing the air…" : "No airflow picture: this design is stalled, cannot hold level flight, or is outside the model." })); return; }
+    const v = air.cruise_speed, low = v * 0.88, high = v * 1.12;
+    view.air({ lines: air.lines, low, high });
+    key.append(make("span", { textContent: `Slower, ${num(low)} m/s` }), swatches(FLOW), make("span", { textContent: `Faster, ${num(high)} m/s` }),
+      make("small", { textContent: "Paths of the air past the wing and tail in cruise. Body, propeller and friction are left out." }));
+    return;
+  }
   if (!parts) {
     view.load(null);
     if (!key.hidden) key.append(make("span", { textContent: !loads ? "No load picture: this design is stalled, cannot hold level flight, or is outside the model."
@@ -231,7 +260,7 @@ function paint(next, checked = true) {
   view.load({ parts, chord: loads.chord, top });
   const side = colour === "sideways";
   key.append(make("span", { textContent: side ? "Down (fin: left)" : "Pushes down" }),
-    make("span", { className: "bands" }, ...BANDS.map((c) => { const b = make("i"); b.style.background = c; return b; })),
+    swatches(BANDS),
     make("span", { textContent: side ? "Up (fin: right)" : "Pushes up" }),
     make("small", { textContent: `Darkest is ${top}× the pressure of the oncoming air, or more. ${side ? `Air arriving from ${loads.slip_deg}° to the aircraft's right.` : "Level flight at cruise speed."}` }));
 }

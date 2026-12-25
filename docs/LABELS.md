@@ -81,6 +81,14 @@ This check needs the fin's height and chord, the body's depth and the length. Th
 
 The colours show how hard the air pushes on each patch, as pressure difference divided by the pressure of the oncoming air. They come from the same solver as the labels. The page only blends between panel centres to draw smooth lines. Body and propeller are not included, and there is no picture when the wing is stalled, because the solver does not model that. The first strip along the front edge always peaks.
 
+## The airflow pictures
+
+They are for looking at. No label uses them.
+
+- **Airflow over the aircraft:** the paths air follows past the wing and tail, from the same solver as the labels.
+- **Air around the wing:** a slice through the wing, with speed or pressure contours. A second method (Hess and Smith panels) works this out, with the wing section turned until it lifts as much as that part of the wing does in the main solver. It matches the exact answer for a cylinder, and comes within about 2% of the exact lift of a Joukowski airfoil, a hard case with an infinitely thin back edge.
+- **What they leave out:** friction. So there is no wake, no turbulence, no flow breaking away, and no body or propeller. A full flow simulation such as Ansys Fluent or SolidWorks Flow Simulation shows those, and takes minutes to hours instead of a second.
+
 ## What is our own judgement
 
 The 80% line for straightening. The upper static margin line of 30, the 3 m/s gust, the 8 and 15 degree tail limits, the 1.5 thrust ratio, the exact nose-speed lines, and the label names. Small aircraft have no agreed standard, and early flight tests suggest that full-size limits do not carry over directly to them.

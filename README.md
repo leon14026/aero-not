@@ -75,6 +75,8 @@ The STEP and Ansys files need `pip install -r requirements-cad.txt`.
 
 **The load picture** on the web page colours the aircraft by how hard the air pushes on each patch, in cruise or in a sideways push.
 
+**The airflow pictures** show the paths of the air over the aircraft, and speed or pressure contours in a slice through the wing. They leave out friction, so they show no wake or stall.
+
 **Not checked:** structure, rolling and weaving, propeller wash, fuselage lift, control surface size, take-off, battery life. This is an early design aid, not a flight clearance.
 
 ## How far to trust it
