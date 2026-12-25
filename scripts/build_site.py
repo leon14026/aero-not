@@ -77,7 +77,11 @@ def main():
     for f in sorted((ROOT / "aeronot").glob("*.py")):
         shutil.copy(f, DIST / "engine")
     shutil.copytree(ROOT / "examples", DIST / "examples")
+    big = hashlib.sha256()  # changes only when Python or the solver does, so browsers can keep their copy
+    for p in sorted([*(DIST / "pyodide").iterdir(), *(DIST / "wheels").iterdir()]):
+        big.update(p.name.encode() + p.read_bytes())
     (DIST / "manifest.json").write_text(json.dumps({
+        "big": big.hexdigest()[:16],
         "packages": PACKAGES,
         "wheels": sorted(p.name for p in (DIST / "wheels").iterdir()),
         "engine": sorted(p.name for p in (DIST / "engine").iterdir()),

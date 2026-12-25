@@ -28,10 +28,12 @@ const fail = (text) => {
   $("loadText").textContent = `The solver did not start: ${text}. Check your connection, then reload the page.`;
 };
 worker.onerror = (e) => fail(e.message || "the browser could not run it");
+let downloading = false;
 worker.onmessage = ({ data }) => {
-  if (data.kind === "progress") {
+  if (data.kind === "downloading") downloading = true;
+  else if (data.kind === "progress") {
     $("progress").value = data.percent;
-    $("loadText").textContent = `${data.text}. The first visit downloads about 48 MB, then your browser keeps it.`;
+    $("loadText").textContent = `${data.text}.${downloading ? " Downloading about 48 MB, once. Later visits use the copy your browser keeps." : ""}`;
   } else if (data.kind === "ready") { ready = true; $("loading").hidden = true; check(); }
   else if (data.kind === "broken") fail(data.text);
   else {

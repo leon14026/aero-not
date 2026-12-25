@@ -16,8 +16,19 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
+    big = []  # big files asked for
+
     def log_message(self, *args):
         pass
+
+    def do_GET(self):
+        if self.path.startswith(("/pyodide/", "/wheels/")) and not self.path.endswith(".mjs"):
+            self.big.append(self.path)
+        super().do_GET()
+
+    def end_headers(self):
+        self.send_header("Cache-Control", "no-store")  # so only the page's own copy can save a download
+        super().end_headers()
 
 
 server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT / "dist"))
@@ -43,6 +54,12 @@ with sync_playwright() as p:
         print(f"{path.name}: page {shown}, command line {wanted}")
         if shown != wanted:
             errors.append(f"{path.name} differs")
+    first = len(Quiet.big)
+    page.reload()
+    page.wait_for_selector(".check", timeout=120_000)
+    print(f"big files downloaded: {first} on the first visit, {len(Quiet.big) - first} after a refresh")
+    if not first or len(Quiet.big) > first:
+        errors.append("a refresh downloads the solver again")
     page.click("#fly")  # the game, with the design that is open
     page.wait_for_selector("#setup:visible", timeout=120_000)
     page.click("[data-wind=calm]")
