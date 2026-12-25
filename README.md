@@ -18,7 +18,7 @@ Aerodynamic models give a confident number even where they are wrong. So every c
 
 ## Use it in the browser
 
-Live page: https://leon14026.github.io/aero-not/ (once published). Fill in the form, or load an example. The solver runs on your own device, with no account, no install and no graphics card. The first visit downloads about 48 MB.
+Live page: https://leon14026.github.io/aero-not/ (once published). Fill in the form, or load an example. The solver runs on your own device, with no account, no install and no graphics card. The first visit downloads about 48 MB, and your browser keeps it until the solver itself changes.
 
 **Save** gives you a design file that a Claude chat can read, and **Open** reads one back.
 

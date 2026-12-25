@@ -70,12 +70,17 @@ Short sprints. Each one ends with something usable.
 - [ ] Owner: play it on a laptop and a phone, and say what feels wrong
 - [ ] Sound, game controllers
 
-## Sprint 12: runway and faulty examples (0.9, this version)
+## Sprint 12: runway and faulty examples (0.9, done)
 
 - [x] Wheels, take-off, a circuit that comes back to the runway, landing and braking
 - [x] Four more examples, each the trainer with one thing wrong: Sluggish, two kinds of Dynamic, and Catastrophic sideways
 - [x] Labels in the Examples list, and a "What to expect" line in the game, each one measured by a test
 - [ ] Wheel positions as design fields, if a real design needs them
+
+## Sprint 13: download once (0.9.1, this version)
+
+- [x] The browser keeps its own copy of Python and the solver, so a refresh or a new version of the site does not download them again
+- [ ] Compare two designs side by side: how each answers the same pull, gust and turn
 
 ## Next: the ranges still marked ASSUMED
 

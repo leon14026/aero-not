@@ -12,7 +12,8 @@ const worker = new Worker("worker.js", { type: "module" });
 let solverReady = false, waitingFor = null;
 worker.onerror = (e) => trouble("The solver did not start", e.message || "The browser could not run it.");
 worker.onmessage = ({ data }) => {
-  if (data.kind === "progress") $("progress").value = data.percent;
+  if (data.kind === "downloading") $("cardText").textContent = "Downloading about 48 MB, once. Later visits use the copy your browser keeps.";
+  else if (data.kind === "progress") $("progress").value = data.percent;
   else if (data.kind === "ready") { solverReady = true; if (waitingFor) prepare(waitingFor); }
   else if (data.kind === "broken") trouble("The solver did not start", `${data.text}. Check your connection, then reload the page.`);
   else if (data.crash) trouble("This design cannot be flown", `The solver stopped: ${data.crash}`);
@@ -23,7 +24,7 @@ let asked = 0;
 function prepare(design) {
   waitingFor = design;
   mode = "loading"; ship = null;
-  card("Getting your aircraft ready", solverReady ? "Working out how it flies." : "The first visit downloads about 48 MB, then your browser keeps it.");
+  card("Getting your aircraft ready", solverReady ? "Working out how it flies." : "Starting the solver.");
   $("progress").hidden = solverReady; $("setup").hidden = true; $("feel").hidden = true; $("dials").hidden = true;
   if (solverReady) worker.postMessage({ id: ++asked, kind: "fly", text: JSON.stringify(design) });
 }
