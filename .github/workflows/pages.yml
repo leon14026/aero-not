@@ -28,7 +28,6 @@ jobs:
       - run: pip install -r requirements-dev.txt playwright==1.55.0
       - run: python -m pytest -q
       - run: python scripts/build_site.py
-      - run: playwright install --with-deps chromium
       - run: python scripts/smoke.py
       - uses: actions/upload-pages-artifact@v3
         with:

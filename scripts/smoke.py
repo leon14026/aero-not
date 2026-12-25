@@ -10,7 +10,7 @@ import subprocess
 import sys
 import threading
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import Error, sync_playwright
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
@@ -24,7 +24,10 @@ server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Qui
 threading.Thread(target=server.serve_forever, daemon=True).start()
 errors = []
 with sync_playwright() as p:
-    browser = p.chromium.launch(args=["--disable-gpu"])
+    try:
+        browser = p.chromium.launch(channel="chrome", args=["--disable-gpu"])  # the Chrome already installed
+    except Error:
+        browser = p.chromium.launch(args=["--disable-gpu"])  # or Playwright's own
     page = browser.new_page()
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.goto(f"http://127.0.0.1:{server.server_port}/")
