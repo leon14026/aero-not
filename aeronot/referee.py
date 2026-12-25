@@ -76,7 +76,7 @@ def check(d):
     n = physics.analyse(d)
     lim = {k: d.get("requirements." + k) if d.get("requirements." + k) is not None else v
            for k, v in rules.DEFAULTS.items()}
-    scale = rules.scales(lim, d["requirements.max_stall_speed_ms"])
+    scale = rules.scales(lim, d["requirements.max_stall_speed_ms"], d["wing.span_m"])
     checks = []
 
     def add(key, title, unit, low, best, high, note=""):
@@ -113,6 +113,12 @@ def check(d):
             d["thrust_n"] / drag_low,
             note="" if known else "Fuselage drag was not given, so this check cannot pass.")
 
+    move = physics.motion(d, n)
+    if move:
+        add("nose_speed", "How fast the nose corrects itself", "rad/s", *move["speed"])
+        add("nose_damping", "How well the bobbing dies out (damping)", "", *move["damping"],
+            note="" if move["speed"][1] > 0 else "The nose does not come back by itself, so there is no bobbing to measure.")
+
     reasons = envelope(d, n)
     if reasons:
         for c in checks:
@@ -123,7 +129,10 @@ def check(d):
     result = {"name": d["name"], "verdict": verdict, "certain": certain, "words": words(verdict, certain),
               "meaning": MEANING[verdict] if certain else POSSIBLY[verdict], "checks": checks, "outside_model": reasons, "numbers": n,
               "assumed": d["assumed"], "defaults": d["defaults"],
-              "drag_known": d["extra_drag_area_m2"] is not None, "not_checked": NOT_CHECKED,
+              "drag_known": d["extra_drag_area_m2"] is not None, "not_checked": NOT_CHECKED if move else [
+                  "how the nose moves after a bump (give the aircraft's length to check it)"] + NOT_CHECKED,
+              # A plane that is not stable drifts off afterwards, so a neat settling curve would mislead.
+              "motion": {"settle_s": move["settle_s"], "curve": move["curve"]} if move and sm > 0 else None,
               "versions": {"aeronot": __version__, **{p: version(p) for p in ("aerosandbox", "neuralfoil", "numpy")}}}
     result = rounded(result)
     result["fingerprint"] = hashlib.sha256(

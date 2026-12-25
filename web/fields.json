@@ -23,6 +23,10 @@
     {"key": "tail.z_m", "label": "Height above wing", "unit": "m", "step": 0.05, "optional": true, "default": 0},
     {"key": "tail.airfoil", "label": "Airfoil", "text": true, "optional": true, "default": "naca0012"}
   ]},
+  {"title": "Size and weight spread", "fields": [
+    {"key": "length_m", "label": "Length, nose to tail", "unit": "m", "step": 0.05, "optional": true, "hint": "Fill this in to see how the nose moves after a bump"},
+    {"key": "pitch_inertia_kg_m2", "label": "Pitch inertia", "unit": "kg m2", "step": 0.001, "optional": true, "hint": "Only if you measured it or have it from CAD. Otherwise it is estimated from the length"}
+  ]},
   {"title": "Thrust and drag", "closed": true, "fields": [
     {"key": "thrust_n", "label": "Thrust at cruise", "unit": "N", "step": 1, "optional": true, "hint": "Fill this in to check thrust"},
     {"key": "extra_drag_area_m2", "label": "Body drag area", "unit": "m2", "step": 0.001, "optional": true, "hint": "Drag coefficient times area for everything but wing and tail. Without it, thrust can fail but not pass"}

@@ -185,6 +185,12 @@ function show(answer) {
   if (r.assumed.length) notes.append(make("p", { className: "guessed", textContent: `Guessed: ${r.assumed.map((k) => (/^(wing|tail)/.exec(k)?.[0] ?? "") + " " + (inputs[k]?.label.toLowerCase() ?? k)).join(", ").replace(/ +/g, " ").trim()}. The label is only as good as these.` }));
   box.append(make("div", { className: "after" }, make("div", {}, make("h3", { textContent: "Key numbers" }), list), notes));
 
+  if (r.motion && r.motion.curve.length > 2) {
+    const settle = r.motion.settle_s;
+    box.append(make("section", { className: "motion" }, make("h3", { textContent: "After a bump" }),
+      make("p", { textContent: settle === null ? "The nose does not come back by itself." : `The nose settles in about ${Number(settle.toPrecision(2))} s. This is the best guess, with nobody touching the controls.` }), plot(r.motion.curve)));
+  }
+
   const stress = make("button", { type: "button", className: "main", textContent: "Run stress test" });
   const save = make("button", { type: "button", textContent: "Save report" });
   const out = make("div", { className: "stress" });
@@ -234,7 +240,7 @@ const FILL = { PASS: "#17704c", SLUGGISH: "#5a4fa3", DYNAMIC: "#c2570c", CATASTR
 function row(c) {
   const pass = c.scale.find((z) => z.label === "PASS"), { from, to } = pass;
   const limit = from !== null && to !== null ? `${num(from)} to ${num(to)}` : from !== null ? `at least ${num(from)}` : `at most ${num(to)}`;
-  const unit = c.unit === "x" ? "×" : c.unit === "deg" ? "°" : c.unit === "% chord" ? "% of chord" : " " + c.unit;
+  const unit = c.unit === "x" ? "×" : c.unit === "deg" ? "°" : c.unit === "% chord" ? "% of chord" : c.unit ? " " + c.unit : "";
   const el = make("div", { className: "check" },
     make("h3", { textContent: c.title }, make("span", { textContent: `Pass: ${limit}${unit}` })),
     bar(c, limit), make("strong", { className: css(c.verdict), textContent: tidy(c.words) }));
@@ -257,13 +263,27 @@ function bar(c, limit) {
   s.append(svg("rect", { x: 0, y: 17, width: "100%", height: 12, fill: "#d3dee5" }),
     svg("rect", { x: pc(lo), y: 17, width: pc(hi - lo), height: 12, fill: "#a9c3d3" }));
   s.append(svg("rect", { x: pc(at(c.low)), y: 17, width: pc(Math.max(at(c.high) - at(c.low), 0.6)), height: 12, fill: FILL[css(c.verdict)], opacity: c.certain ? 1 : 0.72 }));
+  const own = (v) => v === pass.from || v === pass.to;
   for (const v of near) {
+    if (!own(v) && near.some((o) => own(o) && Math.abs(at(o) - at(v)) < 7)) continue; // their numbers would overlap
     s.append(svg("line", { x1: pc(at(v)), x2: pc(at(v)), y1: 12, y2: 34, stroke: "#16324a", "stroke-width": 2 }),
       svg("text", { x: pc(at(v)), y: 45, "text-anchor": "middle", class: "lim" }, num(v)));
   }
   s.append(svg("line", { x1: pc(at(c.best)), x2: pc(at(c.best)), y1: 14, y2: 32, stroke: "#fff", "stroke-width": 5 }),
     svg("line", { x1: pc(at(c.best)), x2: pc(at(c.best)), y1: 14, y2: 32, stroke: "#1b2d3b", "stroke-width": 2 }),
     svg("text", { x: pc(at(c.best)), y: 10, "text-anchor": "middle" }, num(c.best)));
+  return s;
+}
+function plot(points) {
+  const W = 640, H = 170, L = 44, B = 30, end = points[points.length - 1][0];
+  const top = Math.max(1, ...points.map((p) => p[1])), low = Math.min(-0.25, ...points.map((p) => p[1]));
+  const x = (t) => L + t / end * (W - L - 12), y = (v) => 10 + (top - v) / (top - low) * (H - B - 10);
+  const s = svg("svg", { viewBox: `0 0 ${W} ${H}`, class: "plot", role: "img", "aria-label": `Nose angle over ${num(end)} seconds after a bump, starting at full tilt and ending near ${num(points[points.length - 1][1])} of it.` });
+  s.append(svg("line", { x1: L, x2: W - 12, y1: y(0), y2: y(0), stroke: "#7f96a5", "stroke-width": 1.5, "stroke-dasharray": "6 5" }),
+    svg("text", { x: L - 8, y: y(0) + 5, "text-anchor": "end" }, "level"), svg("text", { x: L - 8, y: y(1) + 9, "text-anchor": "end" }, "up"));
+  const step = [0.05, 0.1, 0.2, 0.5, 1, 2].find((v) => end / v <= 7) || 2;
+  for (let t = 0; t <= end + 1e-9; t += step) s.append(svg("line", { x1: x(t), x2: x(t), y1: H - B, y2: H - B + 5, stroke: "#526777" }), svg("text", { x: x(t), y: H - 8, "text-anchor": "middle" }, `${num(Number(t.toFixed(2)))} s`));
+  s.append(svg("path", { d: points.map(([t, v], i) => `${i ? "L" : "M"}${x(t).toFixed(1)} ${y(v).toFixed(1)}`).join(""), fill: "none", stroke: "#1f5fa8", "stroke-width": 3, "stroke-linejoin": "round" }));
   return s;
 }
 function stressTable(rows) {

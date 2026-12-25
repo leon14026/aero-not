@@ -9,10 +9,11 @@ There are two jobs here. Work out which one the user wants.
 1. Install once per session: `pip install -r requirements.txt` (add `--break-system-packages` if pip asks for it, or use a virtual environment).
 2. Write what the user told you into `designs/<name>.json`, using `docs/SPEC.md`. Convert units and say so.
 3. Run `python -m aeronot check designs/<name>.json`. If it answers "Ask:", put those questions to the user together, in plain words.
-4. If the user doesn't know a value, offer a sensible one and say why. Once they agree, use it and list the field under `"assumed"`.
-5. Explain the result: the label first, in plain words, then the check that decided it, then one or two changes worth trying.
-6. Run `python -m aeronot stress designs/<name>.json` when a design passes, or when they ask what could go wrong.
-7. To suggest a change, copy the file, edit it, run it, and show before and after. Never describe an improvement you have not run.
+4. Ask for the length, nose to tail, if it is missing: it is optional, but it turns on the motion checks.
+5. If the user doesn't know a value, offer a sensible one and say why. Once they agree, use it and list the field under `"assumed"`.
+6. Explain the result: the label first, in plain words, then the check that decided it, then one or two changes worth trying.
+7. Run `python -m aeronot stress designs/<name>.json` when a design passes, or when they ask what could go wrong.
+8. To suggest a change, copy the file, edit it, run it, and show before and after. Never describe an improvement you have not run.
 
 Rules for this job:
 

@@ -47,18 +47,87 @@ GEOMETRY = ("cg_x_m", "wing.span_m", "wing.root_chord_m", "wing.tip_chord_m", "w
             "tail.z_m", "tail.incidence_deg", "tail.airfoil")
 
 
-def lattice(d, alpha, trim):
+def lattice(d, alpha, trim, pitch_rate=0.0):
     """Lift, pitching moment and induced drag coefficients. They depend on shape and angle only,
     not on mass, speed or altitude, so repeated shapes are remembered."""
-    return np.array(_lattice(tuple(d[k] for k in GEOMETRY), float(alpha), float(trim)))
+    return np.array(_lattice(tuple(d[k] for k in GEOMETRY), float(alpha), float(trim), float(pitch_rate)))
 
 
 @lru_cache(maxsize=128)
-def _lattice(shape, alpha, trim):
+def _lattice(shape, alpha, trim, pitch_rate):
     r = asb.VortexLatticeMethod(
-        airplane=build(dict(zip(GEOMETRY, shape)), trim), op_point=asb.OperatingPoint(velocity=10.0, alpha=alpha),
+        airplane=build(dict(zip(GEOMETRY, shape)), trim), op_point=asb.OperatingPoint(velocity=10.0, alpha=alpha, q=pitch_rate),
         spanwise_resolution=SPANWISE, chordwise_resolution=CHORDWISE).run()
     return float(r["CL"]), float(r["Cm"]), float(r["CD"])
+
+
+def short_period(z_alpha, m_alpha, m_q, m_alpha_dot):
+    """(stiffness, damping) of the quick nose-up, nose-down motion, from the usual two-equation model:
+    x'' + damping x' + stiffness x = 0. All inputs are per second or per second squared, normally negative."""
+    return m_q * z_alpha - m_alpha, -(m_q + m_alpha_dot + z_alpha)
+
+
+def motion(d, n):
+    """How the nose moves after a bump. None if neither length nor pitch inertia is given."""
+    if d["length_m"] is None and d["pitch_inertia_kg_m2"] is None:
+        return None
+    s, c, v, m = n["wing_area_m2"], n["mean_chord_m"], d["cruise_speed_ms"], d["mass_kg"]
+    q = 0.5 * n["air_density_kg_m3"] * v ** 2
+    cl_alpha = math.degrees(n["lift_slope_per_deg"])
+    cm_q = (lattice(d, 0, 0, 1.0)[1] - lattice(d, 0, 0)[1]) / (c / (2 * 10.0))
+    # The tail feels the wing's downwash a moment late, which adds damping (standard textbook estimate).
+    ar_tail = d["tail.span_m"] / d["tail.chord_m"]
+    tail_slope = 2 * math.pi * ar_tail / (2 + math.sqrt(ar_tail ** 2 + 4))
+    arm = d["tail.x_m"] + d["tail.chord_m"] / 4 - d["cg_x_m"]
+    downwash = min(2 * cl_alpha / (math.pi * n["aspect_ratio"]), 0.8)
+    cm_alpha_dot = -2 * tail_slope * d["tail.span_m"] * d["tail.chord_m"] / s * (arm / c) ** 2 * downwash
+
+    def solve(margin_pct, spread, damping):
+        if d["pitch_inertia_kg_m2"] is not None:
+            inertia = d["pitch_inertia_kg_m2"] * spread
+        else:
+            inertia = m * (rules.GYRATION[1] * spread ** 0.5 * d["length_m"] / 2) ** 2
+        rate = q * s * c / inertia
+        return short_period(-q * s * cl_alpha / (m * v), -rate * cl_alpha * margin_pct / 100,
+                            rate * cm_q * damping * c / (2 * v), rate * cm_alpha_dot * damping * c / (2 * v))
+
+    low, best, high = rules.GYRATION
+    spreads = (0.9, 1.0, 1.1) if d["pitch_inertia_kg_m2"] is not None else ((low / best) ** 2, 1.0, (high / best) ** 2)
+    sm = n["static_margin_pct"]
+    corners = [solve(margin, spread, damping) for margin in (sm + rules.SM_LOW_PTS, sm, sm + rules.SM_HIGH_PTS)
+               for spread in spreads for damping in (rules.PITCH_DAMPING[0], 1.0, rules.PITCH_DAMPING[1])]
+    stiffness, drag = solve(sm, 1.0, 1.0)
+
+    def speed(k):  # negative means the nose runs away instead of coming back
+        return math.copysign(math.sqrt(abs(k)), k)
+
+    ratios = [b / (2 * math.sqrt(k)) for k, b in corners if k > 0]
+    stable = stiffness > 0
+    slowest = drag / 2 - math.sqrt(max(drag ** 2 / 4 - stiffness, 0.0))
+    settle = 3 / slowest if stable and slowest > 0 else float("nan")
+    return {"speed": (min(speed(k) for k, _ in corners), speed(stiffness), max(speed(k) for k, _ in corners)),
+            "damping": (min(ratios), drag / (2 * math.sqrt(stiffness)), max(ratios)) if stable
+            else (float("nan"),) * 3,
+            "settle_s": settle, "curve": curve(stiffness, drag, settle)}
+
+
+def curve(stiffness, drag, settle, points=61):
+    """[time, nose angle] after a bump that lifts the nose by 1, best guess."""
+    end = min(max(1.3 * settle, 0.5), 6.0) if settle == settle else 1.0
+    half, inside = drag / 2, drag ** 2 / 4 - stiffness
+    out = []
+    for i in range(points):
+        t = end * i / (points - 1)
+        if inside < 0:
+            w = math.sqrt(-inside)
+            y = math.exp(-half * t) * (math.cos(w * t) + half / w * math.sin(w * t))
+        else:
+            w = max(math.sqrt(inside), 1e-6)
+            y = ((w + half) * math.exp((w - half) * t) + (w - half) * math.exp(-(w + half) * t)) / (2 * w)
+        if abs(y) > 3:
+            break
+        out.append([t, y])
+    return out
 
 
 def polar(name, re, alphas=ALPHAS):

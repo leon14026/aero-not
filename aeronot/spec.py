@@ -28,6 +28,8 @@ OPTIONAL = {  # path: (min, max, default). These defaults are listed in every re
 NO_DEFAULT = {  # optional; the related check changes or is skipped when absent
     "thrust_n": (0.01, 5000),
     "extra_drag_area_m2": (0, 5),
+    "length_m": (0.1, 20),
+    "pitch_inertia_kg_m2": (1e-5, 500),
     "requirements.max_stall_speed_ms": (1, 60),
     "requirements.speed_ratio_min": (1, 5),
     "requirements.static_margin_min_pct": (0, 50),
@@ -127,6 +129,9 @@ def parse(raw):
         if not -end <= out["cg_x_m"] <= end:
             problems.append(f"'cg_x_m' is {out['cg_x_m']:g} m, which is outside the aircraft (the tail ends at "
                             f"{end:g} m). This field is in metres: check the units.")
+        if out["length_m"] is not None and out["length_m"] < out["tail.x_m"]:
+            problems.append(f"'length_m' is {out['length_m']:g} m, shorter than the distance from wing to tail "
+                            f"({out['tail.x_m']:g} m). It is the whole aircraft, nose to tail.")
     if problems or questions:
         raise SpecError(problems, questions)
     out["assumed"], out["defaults"] = sorted(assumed), sorted(defaults)

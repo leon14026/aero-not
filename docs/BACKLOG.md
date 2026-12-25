@@ -30,6 +30,12 @@ Short sprints. Each one ends with something usable.
 - [x] A published research aircraft added as a test
 - [x] Behaviour labels instead of pass or fail (0.4, `docs/LABELS.md`). A design that is too stable is now Sluggish, never Catastrophic
 
+## Sprint 5: how the nose moves (0.5, this version)
+
+- [x] Speed and damping of the nose after a bump, with lines taken from pilots' comments on small drones
+- [x] A plot of the nose settling
+- [x] Checked against a flight-tested drone and a Cessna 172
+
 ## Next: the ranges still marked ASSUMED
 
 - [ ] Whole-wing tunnel data (maximum lift and induced drag)
@@ -38,8 +44,7 @@ Short sprints. Each one ends with something usable.
 
 ## Later
 
-- [ ] How it moves, not just whether it is stable: pitch frequency and damping, which would allow real MIL-F-8785C levels (needs weight distribution)
 - [ ] OpenVSP (NASA) as a second opinion: disagreement becomes Can't say
-- [ ] Sideways stability and vertical tail
+- [ ] Sideways stability, vertical tail, and rolling or weaving motion
 - [ ] Propeller and battery: flight time
 - [ ] Design search: find a better wing for a mission

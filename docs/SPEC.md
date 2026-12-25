@@ -38,6 +38,8 @@ Positions are measured backwards from the front edge of the wing root.
 
 | Field | What it does |
 |---|---|
+| `length_m` | Whole aircraft, nose to tail. Turns on the two checks of how the nose moves after a bump. |
+| `pitch_inertia_kg_m2` | Measured or CAD pitch inertia. Without it, it is estimated from the length, with a wide range. |
 | `thrust_n` | Available thrust at cruise speed. Turns on the thrust check. |
 | `extra_drag_area_m2` | Drag area of everything except wing and tail (drag coefficient times area). Without it, the thrust check can fail but never pass. |
 | `requirements.max_stall_speed_ms` | Turns on a stall speed limit, such as a hand-launch speed. |

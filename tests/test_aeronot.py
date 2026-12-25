@@ -94,6 +94,70 @@ def test_solution_really_is_level_and_balanced():
     assert abs(cl / n["cl_cruise"] - 1) < 0.03 and abs(cm) < 0.01
 
 
+# --- How the nose moves ---
+
+def test_motion_formula_matches_a_flight_test():
+    """Ultra Stick 25e drone, identified in flight by the University of Minnesota: 16.33 rad/s, damping 0.83."""
+    stiffness, damping = physics.short_period(z_alpha=-10.65, m_alpha=-5.39 * 16.74, m_q=-16.55, m_alpha_dot=0)
+    speed = math.sqrt(stiffness)
+    assert abs(speed - 16.33) < 0.05 and abs(damping / 2 / speed - 0.83) < 0.01
+
+
+def test_motion_of_a_cessna_172_from_its_shape_alone():
+    """Published (NASA/CR-2020-220564): 6.03 rad/s, damping 0.685. Shape rounded from public drawings.
+    It is far heavier than the referee accepts, so this goes straight to the physics."""
+    d = spec.parse(TRAINER) | {
+        "mass_kg": 1150.7, "pitch_inertia_kg_m2": 1824.9, "length_m": 8.2, "cruise_speed_ms": 66.8, "altitude_m": 1524,
+        "cg_x_m": 0.41, "wing.span_m": 10.97, "wing.root_chord_m": 1.63, "wing.tip_chord_m": 1.32,
+        "wing.dihedral_deg": 1.7, "wing.incidence_deg": 1.5, "wing.washout_deg": 3, "wing.airfoil": "naca2412",
+        "tail.span_m": 3.45, "tail.chord_m": 0.97, "tail.x_m": 4.95, "tail.z_m": -0.6, "tail.incidence_deg": -3}
+    move = physics.motion(d, physics.analyse(d))
+    assert move["speed"][0] < 6.03 < move["speed"][2] and abs(move["speed"][1] / 6.03 - 1) < 0.3
+    assert move["damping"][0] < 0.685 < move["damping"][2] and abs(move["damping"][1] - 0.685) < 0.05
+
+
+@pytest.mark.parametrize("span,speed,comment", [  # Foster (BYU, 2004): balance point moved back, pilot's comment
+    (1.21, 12.4, "good"), (1.21, 10.2, "good"), (1.21, 8.7, "degraded"),
+    (0.60, 16.6, "good"), (0.60, 14.0, "good"), (0.60, 8.3, "degraded"), (0.60, 4.6, "almost unflyable")])
+def test_nose_speed_lines_agree_with_pilots(span, speed, comment):
+    label, _ = referee.judge(speed, speed, rules.scales(rules.DEFAULTS, None, span)["nose_speed"])
+    assert label == {"good": PASS, "degraded": DYNAMIC, "almost unflyable": CATASTROPHIC}[comment]
+
+
+def test_pitch_damping_matches_the_textbook_tail_formula():
+    d = design()
+    n = physics.analyse(d)
+    c, s = n["mean_chord_m"], n["wing_area_m2"]
+    ar = d["tail.span_m"] / d["tail.chord_m"]
+    arm = d["tail.x_m"] + d["tail.chord_m"] / 4 - d["cg_x_m"]
+    hand = -2 * 2 * math.pi * ar / (2 + math.sqrt(ar ** 2 + 4)) * d["tail.span_m"] * d["tail.chord_m"] / s * (arm / c) ** 2
+    solver = (physics.lattice(d, 0, 0, 1.0)[1] - physics.lattice(d, 0, 0)[1]) / (c / 20)
+    assert abs(solver / hand - 1) < 0.1
+
+
+def test_settling_curve_follows_the_equation():
+    for stiffness, drag in ((100, 4), (100, 60)):
+        points = np.array(physics.curve(stiffness, drag, 1.0, points=2001))
+        t, y = points[:, 0], points[:, 1]
+        v = np.gradient(y, t)
+        left = np.gradient(v, t) + drag * v + stiffness * y
+        assert abs(y[0] - 1) < 1e-9 and np.max(abs(left[5:-5])) < 0.02 * stiffness
+
+
+def test_motion_is_optional_and_says_when_it_is_missing():
+    r = referee.check(design(length_m=None))
+    assert r["motion"] is None and "nose_speed" not in verdicts(r) and "length" in r["not_checked"][0]
+
+
+def test_unstable_design_gets_no_settling_curve():
+    assert referee.check(design(cg_x_m=0.18))["motion"] is None
+
+
+def test_length_shorter_than_the_tail_distance_is_refused():
+    with pytest.raises(spec.SpecError):
+        design(length_m=0.5)
+
+
 # --- The error ranges ---
 
 @pytest.mark.parametrize("measured,used", [("max_lift", rules.AIRFOIL_LIFT), ("friction_drag", rules.AIRFOIL_DRAG)])
@@ -125,7 +189,7 @@ def test_drag_parts_add_up():
 
 # --- The verdict rules ---
 
-SCALES = rules.scales(rules.DEFAULTS, 8.0)
+SCALES = rules.scales(rules.DEFAULTS, 8.0, 1.0)
 
 
 @pytest.mark.parametrize("key,low,high,want,certain", [

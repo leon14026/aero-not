@@ -2,6 +2,7 @@
   "name": "Student trainer",
   "mass_kg": 1.6,
   "cruise_speed_ms": 16,
+  "length_m": 1.3,
   "cg_x_m": 0.09,
   "extra_drag_area_m2": 0.008,
   "thrust_n": 10,
