@@ -1,0 +1,54 @@
+# Aeronaut
+
+**Aero, or not?** A design referee for small fixed-wing aircraft, such as student competition planes and drones.
+
+Describe an aircraft and get one of three answers: **PASS**, **FAIL** or **CAN'T SAY**. Claude does the talking. Fixed, tested code does every calculation, so the same design gets the same verdict.
+
+"CAN'T SAY" is the point. Aerodynamic models give a confident number even where they are wrong, so every check here has an error range, and a design that only passes inside that range does not pass.
+
+## Use it with Claude
+
+1. Fork or copy this repository.
+2. Open it in a Claude chat that can run code and reach your copy on GitHub.
+3. Say something like: *"Check a plane with a 1.8 m wingspan, 1.6 kg, cruising at 16 m/s."*
+
+Claude reads `CLAUDE.md`, asks for what is missing and runs the check. No API key is needed.
+
+## Use it without Claude
+
+```
+pip install -r requirements.txt
+python -m aeronot check examples/trainer.json
+python -m aeronot stress examples/trainer.json
+```
+
+`check` judges one design. `stress` repeats it for a fixed set of bad days: heavier, slower, balance point moved, thinner air. Tested on Python 3.13. No graphics card needed.
+
+## What it checks
+
+| Check | Question |
+|---|---|
+| Speed ratio | Is cruise speed safely above stall speed? |
+| Gust | Does a 3 m/s upward gust stall the wing? |
+| Stability | Is the balance point in the right place? |
+| Trim | Can the tail hold the aircraft level? |
+| Thrust (optional) | Is there enough thrust for cruise? |
+
+**Not checked:** structure, sideways stability, propeller wash, fuselage lift, control surface size, take-off, battery life. This is an early design aid, not a flight clearance.
+
+## How far to trust it
+
+Airfoil model against NASA's NACA 0012 tunnel data (Ladson, NASA TM 4074, 1988), at a Reynolds number of 6 million:
+
+| Angle of attack | Average lift error | Average drag error |
+|---|---|---|
+| Up to 10 deg | 5% | 2% |
+| 10 to 15.5 deg | 6% | 5% |
+| 15.5 to 17.5 deg | 6% | 16% |
+| Above 17.5 deg (stalled) | 62% | 89% |
+
+Small aircraft fly at far lower Reynolds numbers, where errors are likely larger. That has not been measured here yet, so the error ranges in `aeronot/rules.py` are engineering estimates. Measuring them is next in `docs/BACKLOG.md`.
+
+## Built on
+
+[AeroSandbox](https://github.com/peterdsharpe/AeroSandbox) and [NeuralFoil](https://github.com/peterdsharpe/NeuralFoil) by Peter Sharpe. The tunnel data comes from [NASA's Turbulence Modeling Resource](https://tmbwg.github.io/turbmodels/naca0012_val.html).

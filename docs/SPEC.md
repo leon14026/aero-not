@@ -1,0 +1,50 @@
+# Design file
+
+A JSON file in metres, kilograms, seconds, newtons and degrees. A dot means a nested block: `wing.span_m` is `span_m` inside `wing`. See `examples/trainer.json`.
+
+Positions are measured backwards from the front edge of the wing root.
+
+## Required
+
+| Field | Accepted range | Question |
+|---|---|---|
+| `mass_kg` | 0.05 to 150 | What is the all-up mass in kg, including battery and payload? |
+| `cruise_speed_ms` | 3 to 100 | What is the cruise speed in m/s? |
+| `cg_x_m` | -5 to 10 | How far behind the wing root's front edge is the centre of gravity, in metres? |
+| `wing.span_m` | 0.2 to 20 | What is the wingspan, tip to tip, in metres? |
+| `wing.root_chord_m` | 0.03 to 5 | What is the wing chord (front to back) at the root, in metres? |
+| `wing.tip_chord_m` | 0.02 to 5 | What is the wing chord at the tip, in metres? |
+| `tail.span_m` | 0.05 to 10 | What is the horizontal tail span in metres? |
+| `tail.chord_m` | 0.02 to 3 | What is the horizontal tail chord in metres? |
+| `tail.x_m` | 0.05 to 20 | How far behind the wing root's front edge is the tail's front edge, in metres? |
+| `wing.airfoil` | text | Which airfoil does the wing use (for example naca2412 or clarky)? |
+
+## Optional, with a default
+
+| Field | Accepted range | Default |
+|---|---|---|
+| `altitude_m` | -400 to 5000 | 0 |
+| `wing.sweep_deg` | -45 to 60 | 0 |
+| `wing.dihedral_deg` | -10 to 20 | 0 |
+| `wing.incidence_deg` | -5 to 10 | 0 |
+| `wing.washout_deg` | -5 to 10 | 0 |
+| `tail.z_m` | -3 to 3 | 0 |
+| `tail.incidence_deg` | -15 to 15 | 0 |
+| `tail.airfoil` | text | naca0012 |
+
+`wing.washout_deg` is how much the tip is twisted nose-down compared with the root.
+
+## Optional, no default
+
+| Field | What it does |
+|---|---|
+| `thrust_n` | Available thrust at cruise speed. Turns on the thrust check. |
+| `extra_drag_area_m2` | Drag area of everything except wing and tail (drag coefficient times area). Without it, the thrust check can fail but never pass. |
+| `requirements.max_stall_speed_ms` | Turns on a stall speed limit, such as a hand-launch speed. |
+| `requirements.speed_ratio_min` | Replaces the standard limit of 1.3. |
+| `requirements.static_margin_min_pct` | Replaces the standard limit of 5. |
+| `requirements.static_margin_max_pct` | Replaces the standard limit of 30. |
+| `requirements.gust_ms` | Replaces the standard limit of 3. |
+| `requirements.thrust_ratio_min` | Replaces the standard limit of 1.5. |
+| `assumed` | List of field names that were guessed. Shown in the report. |
+| `name`, `notes` | Text. |

@@ -1,0 +1,164 @@
+import copy
+import json
+import math
+import pathlib
+import subprocess
+import sys
+
+import numpy as np
+import pytest
+
+from aeronot import physics, referee, report, rules, spec
+from aeronot.referee import CANT, FAIL, PASS, judge
+
+ROOT = pathlib.Path(__file__).parent.parent
+TRAINER = json.loads((ROOT / "examples/trainer.json").read_text())
+
+
+def design(**changes):
+    d = copy.deepcopy(TRAINER)
+    for k, v in changes.items():
+        part, _, field = k.partition("__")
+        if field:
+            d[part][field] = v
+        else:
+            d[k] = v
+    return spec.parse(d)
+
+
+def verdicts(r):
+    return {c["key"]: c["verdict"] for c in r["checks"]}
+
+
+# --- The physics against outside evidence ---
+
+def ladson():
+    rows = [line.split() for line in (ROOT / "tests/data/ladson_1988_naca0012.dat").read_text().splitlines()
+            if line.strip() and line.strip()[0] in "-.0123456789"]
+    return np.array(rows, float)
+
+
+def model_vs_tunnel(lo, hi):
+    t = ladson()
+    t = t[(t[:, 0] > lo) & (t[:, 0] < hi) & (abs(t[:, 1]) > 0.15)]
+    r = physics.airfoil("naca0012").get_aero_from_neuralfoil(
+        alpha=t[:, 0], Re=6e6, mach=0.0, xtr_upper=0.05, xtr_lower=0.05, model_size="xlarge",
+        include_360_deg_effects=False)
+    err = [np.mean(abs(np.ravel(r[k]) / t[:, i] - 1)) for k, i in (("CL", 1), ("CD", 2))]
+    return err[0], err[1], float(np.min(r["analysis_confidence"]))
+
+
+def test_airfoil_matches_nasa_tunnel_before_stall():
+    cl, cd, _ = model_vs_tunnel(-5, 10.5)
+    assert cl < 0.07 and cd < 0.04
+
+
+def test_model_is_confidently_wrong_after_stall():
+    """Why the referee has its own limits and ignores the model's confidence score."""
+    cl, _, confidence = model_vs_tunnel(17.5, 20)
+    assert cl > 0.4 and confidence > 0.8
+
+
+def test_neutral_point_matches_textbook_formula():
+    d = design()
+    n = physics.analyse(d)
+    def slope(ar):
+        return 2 * math.pi * ar / (2 + math.sqrt(ar ** 2 + 4))
+    ar, s, c = n["aspect_ratio"], n["wing_area_m2"], n["mean_chord_m"]
+    aw, at = slope(ar), slope(d["tail.span_m"] / d["tail.chord_m"])
+    st = d["tail.span_m"] * d["tail.chord_m"]
+    arm = d["tail.x_m"] + d["tail.chord_m"] / 4 - c / 4
+    tail = at * (1 - 2 * aw / (math.pi * ar)) * st / s
+    hand = c / 4 + tail * arm / (aw + tail)
+    assert abs(hand - n["neutral_point_x_m"]) < 0.05 * c
+
+
+def test_solution_really_is_level_and_balanced():
+    d = design()
+    n = physics.analyse(d)
+    cl, cm, _ = physics.lattice(d, n["alpha_cruise_deg"], n["tail_trim_deg"], d["cruise_speed_ms"],
+                                physics.asb.Atmosphere(altitude=0))
+    assert abs(cl / n["cl_cruise"] - 1) < 0.03 and abs(cm) < 0.01
+
+
+# --- The verdict rules ---
+
+@pytest.mark.parametrize("low,high,lo,hi,want", [
+    (2, 3, 1, None, PASS), (0, 0.5, 1, None, FAIL), (0.5, 2, 1, None, CANT),
+    (1, 2, None, 3, PASS), (4, 5, None, 3, FAIL), (2, 4, None, 3, CANT),
+    (6, 20, 5, 30, PASS), (-5, 2, 5, 30, FAIL), (31, 40, 5, 30, FAIL), (float("nan"), 1, 0, None, CANT)])
+def test_judge(low, high, lo, hi, want):
+    assert judge(low, high, lo, hi) == want
+
+
+def test_good_trainer_passes():
+    r = referee.check(design())
+    assert r["verdict"] == PASS, verdicts(r)
+
+
+def test_tail_heavy_fails_on_stability():
+    assert verdicts(referee.check(design(cg_x_m=0.18)))["stability"] == FAIL
+
+
+def test_overloaded_fails_on_speed():
+    r = referee.check(design(mass_kg=9))
+    assert verdicts(r)["speed_ratio"] == FAIL and r["verdict"] == FAIL
+
+
+def test_unknown_fuselage_drag_can_never_pass_thrust():
+    r = referee.check(design(extra_drag_area_m2=None, thrust_n=1000))
+    assert verdicts(r)["thrust"] == CANT
+
+
+def test_outside_the_model_nothing_passes_or_fails():
+    r = referee.check(design(wing__span_m=0.6, cg_x_m=0.18))
+    assert r["outside_model"] and set(verdicts(r).values()) == {CANT}
+
+
+# --- Design files ---
+
+def test_missing_inputs_become_questions():
+    d = copy.deepcopy(TRAINER)
+    del d["mass_kg"], d["wing"]["airfoil"]
+    with pytest.raises(spec.SpecError) as e:
+        spec.parse(d)
+    assert [q.split(":")[0] for q in e.value.questions] == ["mass_kg", "wing.airfoil"]
+
+
+@pytest.mark.parametrize("change", [{"mass_kg": 1600}, {"mass_kg": "1.6"}, {"mass_kg": True},
+                                    {"masss": 1}, {"assumed": ["cg"]}, {"wing__tip_chord_m": 0.5}])
+def test_bad_inputs_are_refused(change):
+    with pytest.raises(spec.SpecError):
+        design(**change)
+
+
+def test_unknown_airfoil_is_refused():
+    with pytest.raises(spec.SpecError):
+        referee.check(design(wing__airfoil="notanairfoil"))
+
+
+def test_guesses_and_defaults_are_reported():
+    text = report.render(referee.check(design(assumed=["cg_x_m"])))
+    assert "Guessed inputs:** cg_x_m" in text and "altitude_m" in text
+
+
+# --- Repeatability and the command line ---
+
+def run(*args):
+    return subprocess.run([sys.executable, "-m", "aeronot", *args], cwd=ROOT, capture_output=True, text=True)
+
+
+def test_two_separate_runs_are_identical():
+    a, b = (run("check", "examples/trainer.json", "--json") for _ in range(2))
+    assert a.returncode == 0 and a.stdout == b.stdout
+
+
+@pytest.mark.parametrize("path", sorted(p.name for p in (ROOT / "examples").glob("*.json")))
+def test_examples_run(path):
+    r = run("stress", f"examples/{path}")
+    assert r.returncode == 0 and "As designed" in r.stdout, r.stderr
+
+
+def test_missing_file_is_a_clear_message():
+    r = run("check", "nope.json")
+    assert r.returncode == 2 and "No design file" in r.stdout

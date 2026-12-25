@@ -1,0 +1,123 @@
+"""Turn numbers into a verdict: PASS, FAIL or CAN'T SAY."""
+import hashlib
+import json
+import math
+from importlib.metadata import version
+
+from . import __version__, physics, rules
+
+PASS, FAIL, CANT = "PASS", "FAIL", "CAN'T SAY"
+NOT_CHECKED = [
+    "structural strength and flutter", "sideways stability and vertical tail size",
+    "behaviour after the stall", "propeller wash and fuselage lift",
+    "control surface size", "take-off, landing gear and battery life",
+]
+
+
+def judge(low, high, minimum=None, maximum=None):
+    if not (math.isfinite(low) and math.isfinite(high)):
+        return CANT
+    above = minimum is None or low >= minimum
+    below = maximum is None or high <= maximum
+    if above and below:
+        return PASS
+    if (minimum is not None and high < minimum) or (maximum is not None and low > maximum):
+        return FAIL
+    return CANT
+
+
+def envelope(d, n):
+    """Reasons the physics should not be trusted for this design."""
+    out = []
+    if n["reynolds_stall"] < rules.RE_MIN:
+        out.append(f"The wing is too small or slow for the airfoil model (Reynolds number "
+                   f"{n['reynolds_stall']:,.0f} at stall; needs {rules.RE_MIN:,.0f}).")
+    if n["reynolds_cruise"] > rules.RE_MAX:
+        out.append("The wing is larger or faster than anything the model was checked against.")
+    if n["mach"] > rules.MACH_MAX:
+        out.append("Too fast: air compression effects are not modelled.")
+    if n["aspect_ratio"] < rules.ASPECT_RATIO_MIN:
+        out.append(f"The wing is too stubby (aspect ratio {n['aspect_ratio']:.1f}; needs {rules.ASPECT_RATIO_MIN:.0f}).")
+    if abs(d["wing.sweep_deg"]) > rules.SWEEP_MAX_DEG:
+        out.append("The wing is swept too far for the stall estimate.")
+    return out
+
+
+def check(d):
+    n = physics.analyse(d)
+    lim = {k: d.get("requirements." + k) if d.get("requirements." + k) is not None else v
+           for k, v in rules.DEFAULTS.items()}
+    checks = []
+
+    def add(key, title, unit, low, best, high, minimum=None, maximum=None, note=""):
+        checks.append({"key": key, "title": title, "unit": unit, "low": low, "best": best, "high": high,
+                       "min": minimum, "max": maximum, "verdict": judge(low, high, minimum, maximum), "note": note})
+
+    v, vs = d["cruise_speed_ms"], n["stall_speed_ms"]
+    vs_low, vs_high = vs / math.sqrt(rules.CLMAX_HIGH), vs / math.sqrt(rules.CLMAX_LOW)
+    add("speed_ratio", "Cruise speed vs stall speed", "x", v / vs_high, v / vs, v / vs_low, lim["speed_ratio_min"])
+    if d["requirements.max_stall_speed_ms"] is not None:
+        add("stall_speed", "Stall speed", "m/s", vs_low, vs, vs_high, maximum=d["requirements.max_stall_speed_ms"])
+    cl_gust = n["cl_cruise"] + n["lift_slope_per_deg"] * math.degrees(
+        math.atan(n["gust_factor"] * lim["gust_ms"] / v))
+    g = n["cl_max"] / cl_gust
+    add("gust", f"Lift left in a {lim['gust_ms']:g} m/s upward gust", "x",
+        g * rules.CLMAX_LOW, g, g * rules.CLMAX_HIGH, 1.0)
+    sm = n["static_margin_pct"]
+    add("stability", "Pitch stability (static margin)", "% chord", sm + rules.SM_LOW_PTS, sm, sm + rules.SM_HIGH_PTS,
+        lim["static_margin_min_pct"], lim["static_margin_max_pct"])
+    t = n["tail_trim_deg"]
+    add("trim", "Tail angle change to fly level", "deg", t - rules.TRIM_BAND_DEG, t, t + rules.TRIM_BAND_DEG,
+        -rules.TRIM_LIMIT_DEG, rules.TRIM_LIMIT_DEG)
+    if d["thrust_n"] is not None:
+        ratio = d["thrust_n"] / n["drag_n"]
+        known = d["extra_drag_area_m2"] is not None
+        add("thrust", "Thrust vs cruise drag", "x", ratio / rules.DRAG_HIGH if known else 0.0, ratio,
+            ratio / rules.DRAG_LOW, lim["thrust_ratio_min"],
+            note="" if known else "Fuselage drag was not given, so this can fail but cannot pass.")
+
+    reasons = envelope(d, n)
+    if reasons:
+        for c in checks:
+            c["verdict"] = CANT
+    found = {c["verdict"] for c in checks}
+    verdict = FAIL if FAIL in found else CANT if CANT in found else PASS
+    result = {"name": d["name"], "verdict": verdict, "checks": checks, "outside_model": reasons, "numbers": n,
+              "assumed": d["assumed"], "defaults": d["defaults"],
+              "drag_known": d["extra_drag_area_m2"] is not None, "not_checked": NOT_CHECKED,
+              "versions": {"aeronot": __version__, **{p: version(p) for p in ("aerosandbox", "neuralfoil", "numpy")}}}
+    result = rounded(result)
+    result["fingerprint"] = hashlib.sha256(
+        json.dumps([d, result], sort_keys=True).encode()).hexdigest()[:12]
+    return result
+
+
+def rounded(x):
+    """Four significant figures, which hides almost all of the last-digit differences between computers."""
+    if isinstance(x, dict):
+        return {k: rounded(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [rounded(v) for v in x]
+    if isinstance(x, float) or type(x).__module__ == "numpy":
+        x = float(x)
+        return float(f"{x:.4g}") if math.isfinite(x) else None
+    return x
+
+
+def scenarios(d):
+    """The same fixed set of bad days for every design."""
+    c = float(physics.build(d).c_ref)
+    alt = min(d["altitude_m"] + 1500, 5000)
+    return [
+        ("As designed", {}),
+        ("20% heavier", {"mass_kg": d["mass_kg"] * 1.2}),
+        ("Balance point 5% chord further back", {"cg_x_m": d["cg_x_m"] + 0.05 * c}),
+        ("Balance point 5% chord further forward", {"cg_x_m": d["cg_x_m"] - 0.05 * c}),
+        ("15% slower", {"cruise_speed_ms": d["cruise_speed_ms"] * 0.85}),
+        ("1,500 m higher (thinner air)", {"altitude_m": alt}),
+        ("20% heavier and 15% slower", {"mass_kg": d["mass_kg"] * 1.2, "cruise_speed_ms": d["cruise_speed_ms"] * 0.85}),
+    ]
+
+
+def stress(d):
+    return [(title, check({**d, **change})) for title, change in scenarios(d)]

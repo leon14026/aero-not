@@ -1,0 +1,53 @@
+"""Plain-text (markdown) reports."""
+
+
+def _n(x, digits=3):
+    return "n/a" if x is None else f"{x:.{digits}g}" if abs(x) < 1000 else f"{x:,.0f}"
+
+
+def _limit(c):
+    if c["min"] is not None and c["max"] is not None:
+        return f"{_n(c['min'])} to {_n(c['max'])}"
+    return f"at least {_n(c['min'])}" if c["min"] is not None else f"at most {_n(c['max'])}"
+
+
+def render(r):
+    n = r["numbers"]
+    out = [f"# {r['name']}: {r['verdict']}", ""]
+    for x in r["outside_model"]:
+        out.append(f"- Outside what the model covers: {x}")
+    if r["outside_model"]:
+        out.append("")
+    out += ["| Check | Best guess | Likely range | Needs | Verdict |", "|---|---|---|---|---|"]
+    for c in r["checks"]:
+        out.append(f"| {c['title']} ({c['unit']}) | {_n(c['best'])} | {_n(c['low'])} to {_n(c['high'])} "
+                   f"| {_limit(c)} | {c['verdict']} |")
+    out += [f"\nNote: {c['note']}" for c in r["checks"] if c["note"]]
+    drag = "" if r["drag_known"] else " (wing and tail only, no fuselage)"
+    out += ["", "## Key numbers", "",
+            f"- Stall speed: {_n(n['stall_speed_ms'])} m/s",
+            f"- Angle of attack in cruise: {_n(n['alpha_cruise_deg'])} deg",
+            f"- Drag in cruise: {_n(n['drag_n'])} N{drag}",
+            f"- Lift-to-drag ratio: {_n(n['lift_to_drag'])}{drag}",
+            f"- Neutral point: {_n(n['neutral_point_x_m'])} m behind the wing root's front edge "
+            "(the balance point must stay ahead of it)",
+            f"- Wing area: {_n(n['wing_area_m2'])} m2, aspect ratio {_n(n['aspect_ratio'])}, "
+            f"Reynolds number {_n(n['reynolds_cruise'])}", ""]
+    if r["assumed"]:
+        out += [f"**Guessed inputs:** {', '.join(r['assumed'])}. The verdict is only as good as these.", ""]
+    if r["defaults"]:
+        out += [f"Defaults used: {', '.join(r['defaults'])}.", ""]
+    out += ["Not checked: " + "; ".join(r["not_checked"]) + ".", "",
+            "The likely ranges are engineering estimates, not measured error. Early design use only, not a flight clearance.",
+            "", f"Fingerprint {r['fingerprint']} | " + ", ".join(f"{k} {v}" for k, v in r["versions"].items())]
+    return "\n".join(out)
+
+
+def render_stress(name, rows):
+    keys = [c["key"] for c in rows[0][1]["checks"]]
+    out = [f"# {name}: stress test", "", "| Scenario | Verdict | " + " | ".join(keys) + " |",
+           "|" + "---|" * (len(keys) + 2)]
+    for title, r in rows:
+        cells = [f"{_n(c['best'])} {c['verdict']}" for c in r["checks"]]
+        out.append(f"| {title} | {r['verdict']} | " + " | ".join(cells) + " |")
+    return "\n".join(out)
