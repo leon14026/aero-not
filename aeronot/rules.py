@@ -76,6 +76,8 @@ TRIM_BAND_DEG = 2.0                # ASSUMED
 # How spread out the weight is: pitch radius of gyration / half the length (low, best, high).
 # From published values: Cessna 172 0.31, Ultra Stick 25e 0.40 to 0.52, Ultra Stick 120 0.56.
 GYRATION = (0.30, 0.42, 0.56)
+INERTIA_KNOWN = (0.9, 1.0, 1.1)     # ASSUMED: pitch inertia that was measured or came from CAD
+INERTIA_PARTS = (0.8, 1.0, 1.25)   # ASSUMED: added up from a parts list, which leaves out height, glue and wiring
 PITCH_DAMPING = (0.5, 1.1)         # flight tests of the Ultra Stick 25e found about half the predicted damping
 
 # The body pushes the nose the wrong way in a sideslip (Raymer, equation 16.50: 1.3 x volume / (wing area x span)).

@@ -10,6 +10,7 @@ There are two jobs here. Work out which one the user wants.
 2. Write what the user told you into `designs/<name>.json`, using `docs/SPEC.md`. Convert units and say so.
 3. Run `python -m aeronot check designs/<name>.json`. If it answers "Ask:", put those questions to the user together, in plain words.
 4. Ask for the length, nose to tail, if it is missing: it is optional, but it turns on the motion checks. Do the same for the vertical tail (`fin.height_m`, `fin.chord_m`) and `body_depth_m`, which turn on the sideways check. Never call a design safe sideways if the fin was not given.
+   If they have the parts, ask for each one's weight and place and use `parts` instead of a total mass and balance point. It narrows the motion checks.
 5. If the user doesn't know a value, offer a sensible one and say why. Once they agree, use it and list the field under `"assumed"`.
 6. Explain the result: the label first, in plain words, then the check that decided it, then one or two changes worth trying.
 7. Run `python -m aeronot stress designs/<name>.json` when a design passes, or when they ask what could go wrong.
@@ -45,6 +46,7 @@ Rules for this job:
 
 - Work in small sprints from `docs/BACKLOG.md`. Update it in the same pull request.
 - `aeronot/spec.py` reads the design, `physics.py` calculates, `rules.py` holds every label, limit and error band, `referee.py` decides, `report.py` prints.
+- `balance.py` adds up a parts list and finds where the balance point may sit. It decides no label.
 - `airflow.py` makes the airflow pictures. They never decide a label, and they must stay hidden when the wing is stalled.
 - `flight.py` gives the flying game its numbers (`web/fly.html`, `game.js`). `web/flight.js` adds those forces up through time: the one place JavaScript does physics. `web/trials.js` runs fixed tests in that motion for the Compare page (`compare.html`). The game and the tests never decide or change a label, and anything estimated goes in its `guesses` list.
 - The web page is `web/` (plain HTML, CSS and JavaScript, no framework). `aeronot/api.py` is its only way into the engine. `web/worker.js` runs the engine in Pyodide off the main thread. The checker page never calculates an aerodynamic number itself.

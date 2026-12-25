@@ -54,6 +54,11 @@ with sync_playwright() as p:
         print(f"{path.name}: page {shown}, command line {wanted}")
         if shown != wanted:
             errors.append(f"{path.name} differs")
+    page.select_option("#examples", "parts_list.json")
+    page.wait_for_selector(".balance table", timeout=60_000)
+    if page.locator(".balance tbody tr").count() != page.locator(".part").count():
+        errors.append("the balance table does not match the parts list")
+    print("balance:", page.inner_text(".balance p >> nth=0"))
     first = len(Quiet.big)
     page.reload()
     page.wait_for_selector(".check", timeout=120_000)

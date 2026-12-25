@@ -2,6 +2,8 @@
 import json
 import math
 
+from . import balance
+
 NUM = (int, float)
 # path: (min, max, question to ask the user if it is missing)
 REQUIRED = {
@@ -44,6 +46,9 @@ NO_DEFAULT = {  # optional; the related check changes or is skipped when absent
 TEXT = {"name", "notes", "wing.airfoil", "tail.airfoil"}
 
 
+FROM_PARTS = ("mass_kg", "cg_x_m")  # worked out from the parts list when there is one
+
+
 class SpecError(Exception):
     """problems: things that are wrong. questions: things to ask the user."""
     def __init__(self, problems, questions):
@@ -58,6 +63,35 @@ def _flatten(d, prefix=""):
             out.update(_flatten(v, prefix + k + "."))
         else:
             out[prefix + k] = v
+    return out
+
+
+def read_parts(raw, problems, questions):
+    """The parts list, checked. A part is a name, a mass, and where its middle is."""
+    if not isinstance(raw, list) or len(raw) > balance.MAX_PARTS or any(not isinstance(p, dict) for p in raw):
+        problems.append(f"'parts' must be a list of up to {balance.MAX_PARTS} parts, each with a name, mass_kg and x_m.")
+        return []
+    out = []
+    for i, p in enumerate(raw, 1):
+        name = p["name"].strip()[:60] if isinstance(p.get("name"), str) and p["name"].strip() else f"Part {i}"
+        for k in p:
+            if k not in ("name", "mass_kg", "x_m", "length_m", "guess"):
+                problems.append(f"Part '{name}' has an unknown field '{k}'.")
+        row = {"name": name, "length_m": 0.0, "guess": p.get("guess") is True}
+        for k, lo, hi, ask in (("mass_kg", 0.0001, 150, f"What does '{name}' weigh, in kg?"),
+                               ("x_m", -20, 20, f"How far behind the wing root's front edge is the middle of '{name}', in metres? Negative is ahead of it."),
+                               ("length_m", 0, 20, None)):
+            v = p.get(k)
+            if v is None:
+                if ask:
+                    questions.append(f"parts: {ask}")
+            elif isinstance(v, bool) or not isinstance(v, NUM) or not math.isfinite(v):
+                problems.append(f"Part '{name}': '{k}' must be a number.")
+            elif not lo <= v <= hi:
+                problems.append(f"Part '{name}': '{k}' is {v}, outside the accepted range {lo} to {hi}. Check the units.")
+            else:
+                row[k] = float(v)
+        out.append(row)
     return out
 
 
@@ -76,7 +110,7 @@ def parse(raw):
         raise SpecError(["The design file must be a JSON object."], [])
     flat = _flatten(raw)
     problems, questions, out, defaults = [], [], {}, []
-    known = set(REQUIRED) | set(REQUIRED_TEXT) | set(OPTIONAL) | set(NO_DEFAULT) | TEXT | {"assumed"}
+    known = set(REQUIRED) | set(REQUIRED_TEXT) | set(OPTIONAL) | set(NO_DEFAULT) | TEXT | {"assumed", "parts"}
     for k in flat:
         if k not in known:
             problems.append(f"Unknown field '{k}'. Check the spelling against docs/SPEC.md.")
@@ -90,7 +124,15 @@ def parse(raw):
         else:
             out[k] = float(v)
 
+    listed = flat.get("parts") not in (None, [])
+    if listed:
+        parts = read_parts(flat["parts"], problems, questions)
+        for k in FROM_PARTS:
+            if flat.get(k) is not None:
+                problems.append(f"The parts list already sets '{k}'. Remove one of the two, so they cannot disagree.")
     for k, (lo, hi, q) in REQUIRED.items():
+        if listed and k in FROM_PARTS:
+            continue
         if flat.get(k) is None:
             questions.append(f"{k}: {q}")
         else:
@@ -134,6 +176,25 @@ def parse(raw):
     if not isinstance(assumed, list) or any(a not in known for a in assumed):
         problems.append("'assumed' must be a list of field names that were guessed, for example [\"cg_x_m\"].")
         assumed = []
+    if listed and not problems and not questions:
+        kg, out["cg_x_m"], inertia = balance.add_up(parts)
+        out["mass_kg"], out["parts"] = kg, parts
+        lo, hi, _ = REQUIRED["mass_kg"]
+        if not lo <= kg <= hi:
+            problems.append(f"The parts add up to {kg:g} kg, outside the accepted range {lo} to {hi}. Check the units.")
+        if out["pitch_inertia_kg_m2"] is None and inertia > 0:
+            out["pitch_inertia_kg_m2"], out["inertia_from_parts"] = inertia, True
+        if any(p["guess"] for p in parts) and "parts" not in assumed:
+            assumed = [*assumed, "parts"]
+        end, start = max(out["tail.x_m"] + out["tail.chord_m"], (out["fin.x_m"] or 0) + (out["fin.chord_m"] or 0)), None
+        if out["length_m"]:
+            start = end - out["length_m"]
+        slack = 0.05 * (out["length_m"] or end)
+        for p in parts:
+            if p["x_m"] > end + slack or (start is not None and p["x_m"] < start - slack):
+                problems.append(f"Part '{p['name']}' sits at {p['x_m']:g} m, outside the aircraft"
+                                + (f" ({start:.3g} to {end:.3g} m)" if start is not None else f" (the tail ends at {end:.3g} m)")
+                                + ". Positions are in metres behind the wing root's front edge, and negative ahead of it.")
     if not problems and not questions:
         if out["wing.tip_chord_m"] > out["wing.root_chord_m"]:
             problems.append("The wing tip chord is larger than the root chord. v0.1 does not cover that.")

@@ -31,6 +31,12 @@
     <label class="name"><span>Design name</span><input id="name" type="text" maxlength="80"></label>
     <p class="help">Not sure of a value? Fill in your best idea and press <b>?</b> to mark it as a guess.</p>
     <div id="groups"></div>
+    <details id="partsBox"><summary>Parts list</summary>
+      <p class="help">Weigh the parts and the solver works out the mass, balance point and pitch inertia. Positions are to the middle of each part, behind the wing root’s front edge. Ahead of it is negative.</p>
+      <div id="parts"></div>
+      <p class="error" id="partsError"></p>
+      <div class="buttons"><button type="button" id="addPart">Add a part</button><button type="button" id="usualParts">List the usual parts</button></div>
+    </details>
   </form>
   <div class="right">
     <section class="view" aria-label="Aircraft drawing">

@@ -12,6 +12,28 @@ def _limit(c):
     return f"at least {_n(a)}" if a is not None else f"at most {_n(b)}"
 
 
+def _balance(b):
+    """The weight and balance section, as lines."""
+    room = b["window_x_m"]
+    out = ["## Weight and balance", ""]
+    out.append("- No balance point passes the stability check for certain." if room is None else
+               f"- The stability check passes for certain with the balance point from {_n(room[0])} to {_n(room[1])} m behind the wing "
+               f"root's front edge. It is at {_n(b['cg_x_m'])} m" + (", inside that." if b["side"] == "inside" else f", {b['side']} of that."))
+    if not b["parts"]:
+        return out + [""]
+    out += [f"- The parts add up to {_n(b['mass_kg'], 4)} kg, with a pitch inertia of {_n(b['pitch_inertia_kg_m2'])} kg m2", "",
+            "| Part | Weight (g) | Middle at (m) | Share of weight | Share of pitch inertia | Moving it 10 mm moves the balance by |"
+            + (" To fix the balance |" if b["side"] in ("ahead", "behind") else ""),
+            "|---|---|---|---|---|---|" + ("---|" if b["side"] in ("ahead", "behind") else "")]
+    for p in sorted(b["parts"], key=lambda p: -p["mass_kg"]):
+        fix = ""
+        if b["side"] in ("ahead", "behind"):
+            fix = " part of the shape |" if p["shape"] else " cannot do it alone |" if p["move_m"] is None else f" move {abs(p['move_m']) * 1000:.0f} mm {'back' if p['move_m'] > 0 else 'forward'} |"
+        out.append(f"| {p['name'].replace('|', '/')}{' (guess)' if p['guess'] else ''} | {_n(p['mass_kg'] * 1000)} | {_n(p['x_m'])} | {p['share_pct']:.0f}% "
+                   f"| {p['spread_pct']:.0f}% | {_n(p['cg_shift_per_cm'] * 1000, 2)} mm |" + fix)
+    return out + [""]
+
+
 def render(r):
     n = r["numbers"]
     out = [f"# {r['name']}: {r['words']}", "", r["meaning"], ""]
@@ -36,6 +58,7 @@ def render(r):
             f"Reynolds number {_n(n['reynolds_cruise'])}", ""]
     if r["motion"] and r["motion"]["settle_s"] is not None:
         out[-1:] = [f"- After a bump, the nose settles in about {_n(r['motion']['settle_s'], 2)} s", ""]
+    out += _balance(r["balance"])
     if r["assumed"]:
         out += [f"**Guessed inputs:** {', '.join(r['assumed'])}. The label is only as good as these.", ""]
     if r["defaults"]:
