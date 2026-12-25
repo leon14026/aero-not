@@ -1,10 +1,10 @@
 // The flying game: scenery, controls and rules. The motion is in flight.js, the numbers come from the engine.
-import { angles, clamp, course, fly, launch, levelWings, through, turn } from "./flight.js";
+import { angles, clamp, course, fly, launch, levelWings, passed, turn } from "./flight.js";
 
 const $ = (id) => document.getElementById(id);
 const STORE = "aeronaut.design", BEST = "aeronaut.best";
 const canvas = $("sky"), ctx = canvas.getContext("2d");
-let model = null, label = "", ship = null, hoops = [], next = 0, mode = "loading", wind = "breeze", gust = [0, 0, 0], steady = [0, 0, 0];
+let model = null, label = "", ship = null, hoops = [], next = 0, hits = 0, mode = "loading", wind = "breeze", gust = [0, 0, 0], steady = [0, 0, 0];
 let stick = { pitch: 0, roll: 0, yaw: 0, throttle: 0 }, keys = new Set(), touch = null, camera = null, spinner = 0, stalledAt = -9;
 
 // --- The solver ---
@@ -43,7 +43,7 @@ function card(title, text, button) {
 
 // --- Playing ---
 function reset() {
-  ship = launch(model); hoops = course(model); next = 0; gust = [0, 0, 0]; stalledAt = -9; camera = null;
+  ship = launch(model); hoops = course(model); next = 0; hits = 0; cheer = -9; news = ""; gust = [0, 0, 0]; stalledAt = -9; camera = null;
   stick = { pitch: 0, roll: 0, yaw: 0, throttle: model.throttle };
   $("lever").querySelector("input").value = model.throttle * 100;
   const far = Math.random() * 2 * Math.PI, blow = { calm: 0, breeze: 0.12, gusty: 0.22 }[wind] * model.cruise_speed;
@@ -57,9 +57,9 @@ function go() {
 }
 function pause() { if (mode === "flying") { mode = "paused"; card("Paused", "Take your time.", "Carry on"); } }
 function over() {
-  const time = ship.time, all = next === hoops.length;
+  const time = ship.time, all = hits === hoops.length;
   mode = "over";
-  let text = ship.state === "landed" ? `Down gently at ${ship.sink.toFixed(1)} m/s, after ${next} of ${hoops.length} hoops.` : `${ship.why} You flew through ${next} of ${hoops.length} hoops in ${time.toFixed(0)} s.`;
+  let text = ship.state === "landed" ? `Down gently at ${ship.sink.toFixed(1)} m/s, after ${hits} of ${hoops.length} hoops.` : `${ship.why} You flew through ${hits} of ${hoops.length} hoops in ${time.toFixed(0)} s.`;
   if (ship.state === "crashed") {
     if (model.Cm_alpha > 0) text += " This design is tail-heavy, so its nose never comes back by itself. Move the balance point forward in the checker and try again.";
     else if (time - stalledAt < 4) text += ` It stalled first: below about ${model.stall_speed.toFixed(0)} m/s, or with the nose pulled up hard, the wing stops holding it.`;
@@ -75,14 +75,15 @@ function best() {
   if (!(old <= time)) { all[key] = time; try { localStorage.setItem(BEST, JSON.stringify(all)); } catch { /* private window */ } }
   return ` Course time ${time.toFixed(1)} s${old === undefined ? "." : time < old ? `, beating your ${old.toFixed(1)} s.` : `. Your best is ${old.toFixed(1)} s.`}`;
 }
-let finish = 0, cheer = 0;
+let finish = 0, cheer = -9, news = "";
 function play(dt) {
   const on = (...names) => (names.some((k) => keys.has(k)) ? 1 : 0), ease = (now, want, rate) => now + clamp(want - now, -rate * dt, rate * dt);
   let up = on("ArrowUp") - on("ArrowDown"), over_ = on("ArrowRight") - on("ArrowLeft");
   if (touch) { up = touch.up; over_ = touch.right; }
   if ($("pull").checked) up = -up;
-  // Half the elevator is plenty for a finger on a key: all of it stalls most designs at once.
-  stick.pitch = ease(stick.pitch, up * 0.5, up ? 1.6 : 3.2);
+  // Part of the elevator, built up slowly: in test flights, more than this made the nose swing up and down.
+  // A thumb on the screen can be more exact than a key, so it gets more.
+  stick.pitch = ease(stick.pitch, up * (touch ? 0.45 : 0.3), up ? 1.0 : 3.2);
   stick.yaw = ease(stick.yaw, on("d", "D") - on("a", "A"), 4);
   const lever = on("w", "W") - on("s", "S");
   if (lever) { stick.throttle = clamp(stick.throttle + lever * 0.6 * dt, 0, 1); $("lever").querySelector("input").value = stick.throttle * 100; }
@@ -93,7 +94,14 @@ function play(dt) {
   const from = [...ship.at], near = clamp(-ship.at[2] / 8, 0.25, 1); // less wind close to the ground
   fly(model, ship, stick, steady.map((v, i) => (v + gust[i]) * near), dt);
   if (ship.stalled > 0.5) stalledAt = ship.time;
-  if (next < hoops.length && through(hoops[next], from, ship.at)) { next++; cheer = ship.time; if (next === hoops.length) finish = ship.time; }
+  const how = next < hoops.length ? passed(hoops[next], from, ship.at) : 0;
+  if (how) {
+    hoops[next].missed = how < 0;
+    next++; if (how > 0) hits++;
+    cheer = ship.time;
+    news = how > 0 ? `Hoop ${next}` : `Missed hoop ${next}${next < hoops.length ? ": on to the next" : ""}`;
+    if (next === hoops.length) { finish = ship.time; news = hits === next ? "All hoops! Now land it" : `${hits} of ${next} hoops. Now land it`; }
+  }
   if (ship.state !== "flying") over();
 }
 
@@ -178,7 +186,7 @@ function hoop(o, i, shape, see, spot) {
   const [nx, ny] = [-Math.sin(o.way), Math.cos(o.way)], ring = Array.from({ length: 32 }, (_, k) => { const a = k / 16 * Math.PI, c = Math.cos(a) * o.size; return [o.at[0] + nx * c, o.at[1] + ny * c, o.at[2] - Math.sin(a) * o.size]; });
   const far = see(o.at)[2], wide = clamp(F * 0.35 / Math.max(far, 1), 1.5, 16);
   shape(ring, null, ["rgba(22,50,74,.5)", wide + 2]);
-  shape(ring, null, [i < next ? "#2c8f64" : i === next ? "#f28a1c" : "#ffffff", wide]);
+  shape(ring, null, [o.missed ? "#c0392b" : i < next ? "#2c8f64" : i === next ? "#f28a1c" : "#ffffff", wide]);
 }
 function pointer([r, u, f]) { // an arrow at the edge when the next hoop is out of sight
   const x = W / 2 + r / f * F, y = H / 2 - u / f * F;
@@ -218,8 +226,8 @@ function airframe() { // the design's own shape, placed in the world
 }
 function dials() {
   $("speed").textContent = `${ship.speed.toFixed(0)} m/s`; $("height").textContent = `${Math.max(0, -ship.at[2]).toFixed(0)} m`;
-  $("power").textContent = `${Math.round(stick.throttle * 100)}%`; $("hoops").textContent = `${next} of ${hoops.length}`; $("clock").textContent = `${ship.time.toFixed(0)} s`;
-  const alarm = mode !== "flying" ? "" : ship.stalled > 0.5 ? "Stalled: nose down" : ship.time - cheer < 1.2 && next ? (next === hoops.length ? "All hoops! Now land it" : `Hoop ${next}`) : "";
+  $("power").textContent = `${Math.round(stick.throttle * 100)}%`; $("hoops").textContent = `${hits} of ${hoops.length}`; $("clock").textContent = `${ship.time.toFixed(0)} s`;
+  const alarm = mode !== "flying" ? "" : ship.stalled > 0.5 ? "Stalled: nose down" : ship.time - cheer < (next === hoops.length ? 3 : 1.4) ? news : "";
   if ($("alarm").textContent !== alarm) $("alarm").textContent = alarm;
 }
 let last = 0;

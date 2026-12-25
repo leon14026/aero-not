@@ -61,11 +61,12 @@ Short sprints. Each one ends with something usable.
 - [x] Streamlines over the aircraft, coloured by speed
 - [x] A slice through the wing with speed and pressure contours, checked against two exact answers
 
-## Sprint 10: fly it (0.8, this version)
+## Sprint 10: fly it (0.8, done)
 
 - [x] A flying game on its own page, using the open design's own numbers
 - [x] Keyboard, phone controls, wind, a hoop course and landing
 - [x] Turning forces checked against a Cessna 172
+- [x] Test flights with real key presses (0.8.1): gentler nose keys, bigger hoops, and a missed hoop says so and moves you on
 - [ ] Owner: play it on a laptop and a phone, and say what feels wrong
 - [ ] Take-off from a runway, sound, game controllers
 

@@ -97,7 +97,7 @@ export function levelWings(m, s, want) {
 
 // Hoops to fly through, spaced so every design has about the same time between them.
 export function course(m) {
-  const gap = clamp(m.cruise_speed * 6, 50, 220), size = clamp(m.span * 2.6, 4, 14), out = [];
+  const gap = clamp(m.cruise_speed * 6, 50, 220), size = clamp(m.span * 4.2, 6, 18), out = [];
   let [x, y, way] = [0, 0, 0];
   for (const [bend, height] of [[0, 30], [0.25, 32], [0.45, 36], [0.3, 38], [-0.35, 34], [-0.55, 30], [-0.5, 28], [0.2, 26]]) {
     way += bend; x += gap * Math.cos(way); y += gap * Math.sin(way);
@@ -105,11 +105,11 @@ export function course(m) {
   }
   return out;
 }
-// Did the aircraft go through this hoop between two places?
-export function through(hoop, from, to) {
+// Between two places, did the aircraft go through this hoop (1), fly past outside it (-1), or neither (0)?
+export function passed(hoop, from, to) {
   const n = [Math.cos(hoop.way), Math.sin(hoop.way), 0], side = (p) => (p[0] - hoop.at[0]) * n[0] + (p[1] - hoop.at[1]) * n[1];
   const a = side(from), b = side(to);
-  if (a >= 0 === b >= 0) return false;
+  if (a >= 0 || b < 0) return 0;
   const f = a / (a - b), hit = from.map((v, i) => v + f * (to[i] - v));
-  return Math.hypot(...hit.map((v, i) => v - hoop.at[i])) < hoop.size;
+  return Math.hypot(...hit.map((v, i) => v - hoop.at[i])) < hoop.size ? 1 : -1;
 }
