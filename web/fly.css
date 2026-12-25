@@ -21,25 +21,67 @@
 .keys th { text-align: left; font-weight: 600; padding: 2px 18px 2px 0; white-space: nowrap; }
 .keys td { padding: 2px 0; }
 #guesses { margin-top: 12px; font-size: 13px; color: var(--soft); }
-.touch { display: none; }
+.start { display: flex; gap: 10px; }
+#card #again { height: 42px; padding: 0 16px; border: 1px solid #9db0bd; border-radius: 4px; background: #fff; font-weight: 500; }
+.touch, .thumbs { display: none; }
 @media (pointer: coarse) {
+  .game { overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
   .game .touch { display: block; }
+  .game .thumbs { display: block; margin-top: 12px; font-size: 14px; }
   .game .keys { display: none; }
-  #stick { position: absolute; right: 22px; bottom: 26px; width: 132px; height: 132px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .8); background: rgba(22, 50, 74, .3); touch-action: none; }
-  #stick i { position: absolute; left: 41px; top: 41px; width: 46px; height: 46px; border-radius: 50%; background: rgba(255, 255, 255, .9); }
-  #lever { position: absolute; left: 18px; bottom: 26px; }
-  #lever input { writing-mode: vertical-lr; direction: rtl; width: 40px; height: 150px; padding: 0; background: none; border: 0; }
+  .game main { --left: env(safe-area-inset-left, 0px); --right: env(safe-area-inset-right, 0px); --bottom: env(safe-area-inset-bottom, 0px); }
+  /* Nothing but the aircraft while flying: pausing brings the header back. */
+  .game.flying header { display: none; }
+  .game.flying { grid-template-rows: 1fr; }
+  .game:not(.flying) #zone, .game:not(.flying) #lever, .game:not(.flying) #pause { visibility: hidden; }
+  #zone { position: absolute; left: 45%; right: 0; top: 64px; bottom: 0; touch-action: none; }
+  #stick { position: absolute; right: calc(24px + var(--right)); bottom: calc(26px + var(--bottom)); width: 132px; height: 132px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .8); background: rgba(22, 50, 74, .3); pointer-events: none; }
+  #stick i { position: absolute; left: 39px; top: 39px; width: 50px; height: 50px; border-radius: 50%; background: rgba(255, 255, 255, .9); }
+  #lever { position: absolute; left: calc(18px + var(--left)); bottom: calc(26px + var(--bottom)); width: 64px; height: min(210px, 52%); border: 2px solid rgba(255, 255, 255, .8); border-radius: 8px; background: rgba(22, 50, 74, .3); touch-action: none; }
+  #lever i { position: absolute; left: 4px; right: 4px; bottom: calc(4px + (100% - 48px) * var(--power, 0)); height: 40px; border-radius: 5px; background: rgba(255, 255, 255, .92); pointer-events: none; }
+  #lever span { position: absolute; left: 0; bottom: 100%; padding-bottom: 3px; font-size: 14px; font-weight: 500; color: #fff; text-shadow: 0 0 4px #16324a; pointer-events: none; }
+  .game #pause { position: absolute; right: calc(10px + var(--right)); top: calc(10px + env(safe-area-inset-top, 0px)); width: 48px; height: 48px; border: 0; border-radius: 4px; background: rgba(22, 50, 74, .82); }
+  #pause i { display: block; width: 16px; height: 18px; margin: auto; border: solid #fff; border-width: 0 5px; }
 }
-@media (max-width: 860px) {
-  body.game { display: grid; height: 100dvh; }
-  .game main { display: block; height: auto; }
+@media (max-width: 860px), (pointer: coarse) {
+  body.game { display: grid; grid-template-rows: auto 1fr; height: 100dvh; }
+  .game main { display: block; height: auto; min-height: 0; }
   .game header { padding: 8px 12px; gap: 6px; }
   .game .actions { flex-wrap: nowrap; }
   .game .select { min-width: 0; }
   .game .select select { width: 100%; }
   .game .actions .button { white-space: nowrap; }
-  #dials { left: 10px; right: 10px; top: 10px; gap: 4px 14px; padding: 6px 10px; }
-  #dials dd { font-size: 16px; min-width: 3em; }
+  #dials { left: calc(10px + env(safe-area-inset-left, 0px)); right: calc(10px + env(safe-area-inset-right, 0px)); top: calc(10px + env(safe-area-inset-top, 0px)); gap: 0 12px; padding: 4px 10px; justify-content: space-between; flex-wrap: nowrap; }
+  #dials dt { font-size: 12px; }
+  #dials dd { font-size: 16px; min-width: 2.9em; white-space: nowrap; }
   #card { padding: 16px 18px; }
   #alarm { font-size: 24px; padding: 0 16px; }
+}
+@media (pointer: coarse) {
+  .game.flying #dials { right: calc(66px + env(safe-area-inset-right, 0px)); min-height: 48px; }
+  .game .views button { min-height: 42px; }
+  #card .pick label { min-height: 32px; display: flex; align-items: center; }
+  #card .pick input { width: 20px; height: 20px; }
+  #card .main, #card #again { height: 48px; }
+}
+@media (max-height: 480px) { /* a phone held sideways */
+  .game header { flex-wrap: nowrap; padding: 5px calc(12px + env(safe-area-inset-right, 0px)) 5px calc(12px + env(safe-area-inset-left, 0px)); }
+  .game header h1 { display: none; }
+  .game header .brand { min-width: 0; flex: 1 1 0; }
+  .game header .actions { flex: none; width: auto; }
+  .game .select select { width: 130px; }
+  .game:not(.flying) #dials { display: none; }
+  .game.flying #dials { right: auto; gap: 0 18px; }
+  #card { width: min(700px, calc(100% - 24px)); max-height: calc(100% - 12px); padding: 10px 18px; }
+  #card h2 { font-size: 21px; }
+  #card > p { margin-top: 2px; }
+  #feel { padding: 5px 10px; font-size: 14px; }
+  #setup:not([hidden]) { display: grid; grid-template-columns: auto 1fr; gap: 0 22px; align-items: start; }
+  #card .pick { gap: 4px; margin: 8px 0; }
+  .start { grid-column: 2; grid-row: 1; margin-top: 8px; }
+  #card .thumbs { grid-column: 2; grid-row: 1; margin-top: 66px; }
+  #guesses { grid-column: 1 / -1; margin-top: 4px; }
+  #stick { width: 116px; height: 116px; }
+  #stick i { left: 31px; top: 31px; }
+  #alarm { top: 24%; }
 }

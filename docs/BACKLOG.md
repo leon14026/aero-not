@@ -143,6 +143,14 @@ Short sprints. Each one ends with something usable.
 - [x] On 275 random designs with every check on, 13 pass if the position is not given (26 before this sprint), 25 with a high wing, 15 middle and 7 low. The best guess is better, but the range is not narrower: covering how roll follows yaw on the Cessna made it wider
 - [ ] The flying game does not use it yet
 
+## The game on a phone
+
+- [x] Held sideways, the Fly button is on the screen and the header gets out of the way while flying
+- [x] A stick that jumps to the right thumb, a wide throttle, pause and start again
+- [x] A slow phone gets a less sharp picture instead of a slower one
+- [x] The page test flies a take-off with two thumbs at once
+- [ ] Owner: try it on a real phone, since all of this was tested in a desktop browser acting as one
+
 ## Next: make the ranges narrower again, with evidence
 
 - [ ] Why the Ultra Stick 120 is less stable than the formulas say: tunnel mount, slowed air behind the body, or the assumed balance point

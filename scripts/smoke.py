@@ -34,6 +34,48 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
 server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT / "dist"))
 threading.Thread(target=server.serve_forever, daemon=True).start()
 errors = []
+def phone(browser, url):
+    """The game on a phone held sideways, then upright, with two thumbs on the screen at the same time."""
+    context = browser.new_context(viewport={"width": 740, "height": 330}, device_scale_factor=2, is_mobile=True, has_touch=True)
+    page = context.new_page()
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.add_init_script("Element.prototype.requestFullscreen = undefined")  # the window could not be turned otherwise
+    page.goto(url)
+    page.wait_for_selector("#setup:visible", timeout=120_000)
+    fits = "(() => { const r = document.querySelector('#go').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })()"
+    if not page.evaluate(fits):
+        errors.append("on a phone held sideways, the Fly button is off the screen")
+    page.tap("[data-wind=calm]")
+    page.tap("#go")
+    page.wait_for_selector("header", state="hidden")  # the controls move when it goes, so measure them after
+    middle = lambda name: (lambda b: (b["x"] + b["width"] / 2, b["y"] + b["height"] / 2, b["y"]))(page.locator(name).bounding_box())
+    lever, zone, screen = middle("#lever"), middle("#zone"), context.new_cdp_session(page)
+    left = {"x": lever[0], "y": lever[2] + 4, "id": 1}
+
+    def touch(kind, *points):
+        screen.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": list(points)})
+    value = "parseInt(document.querySelector('#%s').textContent)"
+    touch("touchStart", left)  # full throttle, and hold it there
+    page.wait_for_function("document.querySelector('#alarm').textContent === 'Nose up'", timeout=90_000)
+    touch("touchStart", left, {"x": zone[0], "y": zone[1], "id": 2})
+    touch("touchMove", left, {"x": zone[0], "y": zone[1] - 40, "id": 2})
+    page.wait_for_function(value % "height" + " >= 3", timeout=60_000)
+    print("phone:", " ".join(page.inner_text("#dials").split()))
+    if page.inner_text("#power") != "100%" or page.is_visible("header") or page.is_visible("#card"):
+        errors.append("on a phone, two thumbs at once do not fly the aircraft")
+    touch("touchEnd")
+    page.tap("#pause")
+    page.set_viewport_size({"width": 330, "height": 640})
+    page.wait_for_timeout(300)
+    if page.inner_text("#cardTitle") != "Paused" or not page.is_visible("header") or not page.evaluate(fits):
+        errors.append("on a phone, pausing does not bring the card and the header back")
+    page.tap("#again")
+    page.wait_for_timeout(300)
+    if page.is_visible("#card") or page.evaluate(value % "height") > 1 or page.evaluate("document.documentElement.scrollWidth > innerWidth"):
+        errors.append("on a phone, Start again does not go back to the runway")
+    context.close()
+
+
 with sync_playwright() as p:
     try:
         browser = p.chromium.launch(channel="chrome", args=["--disable-gpu"])  # the Chrome already installed
@@ -91,6 +133,7 @@ with sync_playwright() as p:
     print("game:", page.inner_text("#who"), "|", " ".join(page.inner_text("#dials").split()))
     if page.is_visible("#card"):
         errors.append("the game stopped within 2 seconds of level flight")
+    phone(browser, page.url.split("#")[0])
     browser.close()
 if errors:
     sys.exit("\n".join(errors))

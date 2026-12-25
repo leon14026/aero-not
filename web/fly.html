@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Fly your own aircraft design in the browser, with the physics of the real shape.">
 <meta name="theme-color" content="#16324a">
 <title>Aeronaut: fly it</title>
@@ -26,8 +26,9 @@
     <div><dt>Throttle</dt><dd id="power"></dd></div><div><dt>Hoops</dt><dd id="hoops"></dd></div><div><dt>Time</dt><dd id="clock"></dd></div>
   </dl>
   <p id="alarm" role="status"></p>
-  <div id="stick" class="touch" aria-hidden="true"><i></i></div>
-  <label id="lever" class="touch"><span class="sr">Throttle</span><input type="range" min="0" max="100" aria-label="Throttle"></label>
+  <div id="zone" class="touch" aria-hidden="true"><div id="stick"><i></i></div></div>
+  <label id="lever" class="touch"><i></i><span>Throttle</span><input class="sr" type="range" min="0" max="100" aria-label="Throttle"></label>
+  <button id="pause" class="touch" aria-label="Pause"><i></i></button>
   <section id="card" aria-live="polite">
     <h2 id="cardTitle">Getting your aircraft ready</h2>
     <p id="cardText">Starting the solver.</p>
@@ -40,7 +41,8 @@
         <label><input type="checkbox" id="help" checked> Hold the wings steady for me</label>
         <label><input type="checkbox" id="pull"> Pull back to climb, like a real stick</label>
       </div>
-      <button id="go" class="main">Fly</button>
+      <div class="start"><button id="go" class="main">Fly</button><button id="again" hidden>Start again</button></div>
+      <p class="thumbs">Left thumb on the throttle. Right thumb anywhere on the right half: <span id="nose">push up</span> for nose up, sideways to turn.</p>
       <table class="keys"><tbody>
         <tr><th scope="row">Up / Down</th><td>Nose up / nose down</td></tr><tr><th scope="row">Left / Right</th><td>Bank to turn, steer on the ground</td></tr>
         <tr><th scope="row">W / S</th><td>More / less throttle</td></tr><tr><th scope="row">A / D</th><td>Rudder</td></tr>

@@ -2,6 +2,7 @@
 import { angles, clamp, course, fly, launch, levelWings, park, passed, turn } from "./flight.js";
 
 const $ = (id) => document.getElementById(id);
+const touchy = matchMedia("(pointer: coarse)").matches;
 const STORE = "aeronaut.design", BEST = "aeronaut.best";
 const canvas = $("sky"), ctx = canvas.getContext("2d");
 let model = null, label = "", ship = null, hoops = [], next = 0, hits = 0, mode = "loading", wind = "breeze", start = "runway", gust = [0, 0, 0], steady = [0, 0, 0];
@@ -42,6 +43,8 @@ function trouble(title, text) { mode = "loading"; $("feel").hidden = true; card(
 function card(title, text, button) {
   $("card").hidden = false; $("cardTitle").textContent = title; $("cardText").textContent = text;
   if (button) { $("go").textContent = button; $("go").focus({ preventScroll: true }); }
+  $("again").hidden = mode !== "paused";
+  $("card").scrollTop = 0;
 }
 
 // --- Playing ---
@@ -49,7 +52,7 @@ function reset() {
   const grounded = start === "runway";
   ship = grounded ? park(model) : launch(model); hoops = course(model); next = 0; hits = 0; cheer = -9; news = ""; gust = [0, 0, 0]; stalledAt = -9; camera = null;
   stick = { pitch: 0, roll: 0, yaw: 0, throttle: grounded ? 0 : model.throttle };
-  $("lever").querySelector("input").value = stick.throttle * 100;
+  showLever();
   // Runways point into the wind, so it comes from ahead, up to 35 degrees off.
   const far = Math.PI + (Math.random() - 0.5) * 1.2, blow = { calm: 0, breeze: 0.12, gusty: 0.22 }[wind] * model.cruise_speed;
   steady = [blow * Math.cos(far), blow * Math.sin(far), 0];
@@ -57,10 +60,11 @@ function reset() {
 }
 function go() {
   if (!model) return;
+  if (touchy) document.documentElement.requestFullscreen?.({ navigationUI: "hide" }).catch(() => {}); // more room. iPhones do not offer it
   if (mode === "paused") { mode = "flying"; $("card").hidden = true; return; }
   reset(); mode = "flying"; $("card").hidden = true; keys.clear(); document.activeElement?.blur();
 }
-function pause() { if (mode === "flying") { mode = "paused"; card("Paused", "Take your time.", "Carry on"); } }
+function pause() { letGo(); if (mode === "flying") { mode = "paused"; card("Paused", "Take your time.", "Carry on"); } }
 function over() {
   const time = ship.time, all = hits === hoops.length;
   mode = "over";
@@ -92,7 +96,7 @@ function play(dt) {
   stick.pitch = ease(stick.pitch, up * (touch ? 0.45 : 0.3), up ? 1.0 : 3.2);
   stick.yaw = ease(stick.yaw, on("d", "D") - on("a", "A"), 4);
   const lever = on("w", "W") - on("s", "S");
-  if (lever) { stick.throttle = clamp(stick.throttle + lever * 0.6 * dt, 0, 1); $("lever").querySelector("input").value = stick.throttle * 100; }
+  if (lever) { stick.throttle = clamp(stick.throttle + lever * 0.6 * dt, 0, 1); showLever(); }
   stick.steer = clamp(over_ + stick.yaw, -1, 1);
   if (ship.ground) over_ = 0; // on the wheels the same keys steer instead of banking
   stick.roll = $("help").checked ? levelWings(model, ship, over_) : ease(stick.roll, over_ * 0.6, 4);
@@ -114,21 +118,21 @@ function play(dt) {
 }
 
 // --- Drawing: a plain 2D canvas, far things first ---
-let W = 0, H = 0, F = 0;
+let W = 0, H = 0, F = 0, follow = 0.16, sharp = touchy ? 1.5 : 2, slow = 0;
 const HAZE = [186, 214, 230];
 const mix = (c, far) => { const f = clamp(far / 700, 0, 0.92); return `rgb(${c.map((v, i) => Math.round(v + (HAZE[i] - v) * f)).join(",")})`; };
 function look() { // the camera follows behind, without rolling
   const { yaw } = angles(ship.q), away = clamp(model.span * 3.1, 3.5, 22), speed = turn(ship.q, ship.v), flat = Math.hypot(speed[0], speed[1]);
   const way = flat > 2 ? Math.atan2(speed[1], speed[0]) : yaw;
   const want = [ship.at[0] - Math.cos(way) * away, ship.at[1] - Math.sin(way) * away, Math.min(ship.at[2] - away * 0.3, -1.2)];
-  camera = camera ? camera.map((v, i) => v + (want[i] - v) * 0.16) : want;
+  camera = camera ? camera.map((v, i) => v + (want[i] - v) * follow) : want;
   const d = ship.at.map((v, i) => v - camera[i]);
   d[2] -= away * 0.08;
   const far = Math.hypot(d[0], d[1]), a = Math.atan2(d[1], d[0]), p = Math.atan2(-d[2], far);
   return { ca: Math.cos(a), sa: Math.sin(a), cp: Math.cos(p), sp: Math.sin(p), p };
 }
 function draw() {
-  const dpr = Math.min(window.devicePixelRatio || 1, 2), w = canvas.clientWidth, h = canvas.clientHeight;
+  const dpr = Math.min(window.devicePixelRatio || 1, sharp), w = canvas.clientWidth, h = canvas.clientHeight;
   if (!w || !h) return;
   if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -252,10 +256,15 @@ function dials() {
   const alarm = mode !== "flying" ? "" : go_ ? go_ : ship.ground ? (stick.throttle > 0.02 ? "Close the throttle to stop" : "Braking") : ship.stalled > 0.5 ? "Stalled: nose down" : ship.time - cheer < (next === hoops.length ? 3 : 1.4) ? news : "";
   if ($("alarm").textContent !== alarm) $("alarm").textContent = alarm;
 }
-const touchy = matchMedia("(pointer: coarse)").matches;
 let last = 0;
 function frame(now) {
   const dt = Math.min((now - last) / 1000, 0.05); last = now;
+  follow = 1 - Math.exp(-dt * 10.5); // the same at any frame rate
+  if (mode === "flying" && dt > 0) { // a phone that cannot keep up gets a less sharp picture, not a slower one
+    slow += ((dt > 0.024 ? 1 : 0) - slow) * 0.03;
+    if (slow > 0.5 && sharp > 1) { sharp = Math.max(1, sharp - 0.5); slow = 0; }
+  }
+  document.body.classList.toggle("flying", mode === "flying");
   if (mode === "flying") { spinner += (6 + stick.throttle * 34) * dt; play(dt); }
   draw();
   requestAnimationFrame(frame);
@@ -272,8 +281,13 @@ addEventListener("keydown", (e) => {
 });
 addEventListener("keyup", (e) => { keys.delete(e.key); keys.delete(e.key.toLowerCase()); keys.delete(e.key.toUpperCase()); });
 addEventListener("blur", () => { keys.clear(); pause(); });
+document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) pause(); });
 document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); });
 $("go").addEventListener("click", go);
+const thumbs = () => { $("nose").textContent = $("pull").checked ? "pull down" : "push up"; };
+$("pull").addEventListener("change", thumbs); thumbs();
+$("pause").addEventListener("click", pause);
+$("again").addEventListener("click", () => { mode = "ready"; go(); });
 document.querySelectorAll("[data-wind]").forEach((b) => b.addEventListener("click", () => {
   wind = b.dataset.wind;
   document.querySelectorAll("[data-wind]").forEach((o) => o.setAttribute("aria-pressed", o === b));
@@ -284,12 +298,36 @@ document.querySelectorAll("[data-start]").forEach((b) => b.addEventListener("cli
   document.querySelectorAll("[data-start]").forEach((o) => o.setAttribute("aria-pressed", o === b));
   if (mode !== "loading") { reset(); card("Ready to fly", intro(), "Fly"); }
 }));
-const pad = $("stick"), knob = pad.firstElementChild;
-const drag = (e) => { const r = pad.getBoundingClientRect(), x = clamp((e.clientX - r.left) / r.width * 2 - 1, -1, 1), y = clamp(1 - (e.clientY - r.top) / r.height * 2, -1, 1); touch = { right: x, up: y }; knob.style.transform = `translate(${x * 42}px, ${-y * 42}px)`; };
-pad.addEventListener("pointerdown", (e) => { pad.setPointerCapture(e.pointerId); drag(e); });
-pad.addEventListener("pointermove", (e) => { if (touch) drag(e); });
-for (const t of ["pointerup", "pointercancel"]) pad.addEventListener(t, () => { touch = null; knob.style.transform = ""; });
-$("lever").querySelector("input").addEventListener("input", (e) => { stick.throttle = e.target.value / 100; });
+// Touch: the stick jumps to wherever the right thumb lands, so nobody has to look for it. The left thumb slides the throttle.
+const zone = $("zone"), pad = $("stick"), knob = pad.firstElementChild, REACH = 52;
+let thumb = null;
+const soft = (v) => { const size = Math.abs(v); return size < 0.08 ? 0 : Math.sign(v) * ((size - 0.08) / 0.92) ** 1.4; }; // gentle near the middle
+function drag(e) {
+  let x = (e.clientX - thumb.x) / REACH, y = (thumb.y - e.clientY) / REACH;
+  const far = Math.max(1, Math.hypot(x, y));
+  x /= far; y /= far;
+  touch = { right: soft(x), up: soft(y) };
+  knob.style.transform = `translate(${x * REACH}px, ${-y * REACH}px)`;
+}
+function letGo() { thumb = touch = null; knob.style.transform = pad.style.transform = ""; }
+zone.addEventListener("pointerdown", (e) => {
+  if (thumb) return;
+  zone.setPointerCapture(e.pointerId);
+  const r = pad.getBoundingClientRect(), box = zone.getBoundingClientRect(), half = r.width / 2;
+  const x = clamp(e.clientX, box.left + half, box.right - half), y = clamp(e.clientY, box.top + half, box.bottom - half);
+  thumb = { id: e.pointerId, x, y };
+  pad.style.transform = `translate(${x - r.left - half}px, ${y - r.top - half}px)`;
+  drag(e);
+});
+zone.addEventListener("pointermove", (e) => { if (thumb?.id === e.pointerId) drag(e); });
+for (const t of ["pointerup", "pointercancel", "lostpointercapture"]) zone.addEventListener(t, (e) => { if (thumb?.id === e.pointerId) letGo(); });
+const lever = $("lever"), slider = lever.querySelector("input");
+function showLever() { $("lever").querySelector("input").value = stick.throttle * 100; $("lever").style.setProperty("--power", stick.throttle); }
+const slide = (e) => { const r = lever.getBoundingClientRect(); stick.throttle = clamp((r.bottom - 26 - e.clientY) / (r.height - 52), 0, 1); showLever(); };
+lever.addEventListener("pointerdown", (e) => { e.preventDefault(); lever.setPointerCapture(e.pointerId); slide(e); });
+lever.addEventListener("pointermove", (e) => { if (lever.hasPointerCapture(e.pointerId)) slide(e); });
+slider.addEventListener("input", () => { stick.throttle = slider.value / 100; showLever(); });
+addEventListener("contextmenu", (e) => { if (touchy) e.preventDefault(); }); // a long press is not a menu here
 
 // --- Which design ---
 const design = (raw) => { if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("not a design"); return raw; };
