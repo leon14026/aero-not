@@ -3,7 +3,7 @@ import { chart, num, svg } from "./charts.js";
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
-const STORE = "aeronaut.design", BLUE = "#1f5fa8", ORANGE = "#c2500a", GREEN = "#17704c", GREY = "#526777";
+const STORE = "aeronaut.design", BLUE = "#1f5fa8", ORANGE = "#c2500a", PURPLE = "#5a4fa3", GREEN = "#17704c", GREY = "#526777";
 const two = (r) => `${num(r[0])} to ${num(r[1])}`, pct = (x) => `${Math.round(x * 100)}%`;
 
 const worker = new Worker("worker.js", { type: "module" });
@@ -28,6 +28,32 @@ function run() {
 
 const key = (...items) => make("p", { className: "key" }, ...items.map(([text, color, look, band]) => { const s = make("span", { textContent: text, className: band ? "band" : "" }); s.style.setProperty("--c", color); s.style.setProperty("--look", look || "solid"); return s; }));
 const box = (title, axis, c, ...rest) => make("section", { className: "chart" }, make("h3", { textContent: title }), make("p", { textContent: axis }), c.svg, ...rest);
+
+const under = (x, y, top) => { const keep = x.map((_, i) => i).filter((i) => y[i] !== null && y[i] <= top); return { x: keep.map((i) => x[i]), y: keep.map((i) => y[i]) }; };
+// Flight time, distance and top speed. Returns what follows the speed slider.
+function motorPart(t, x, marks) {
+  $("motorFacts").replaceChildren(); $("motor").replaceChildren();
+  if (!t) { $("motorText").textContent = "Fill in the motor, propeller and battery in the checker to see flight time, distance and top speed."; return []; }
+  const c = t.cruise, s = t.still, end = (v) => (v === null ? "not able to hold level flight" : num(v));
+  const likely = (r, unit) => `Likely ${end(r[0])} to ${end(r[2])}${unit}.`;
+  const fact = (title, big, text) => make("div", {}, make("h3", { textContent: title }), make("strong", { textContent: big }), make("p", { textContent: text }));
+  const add = (title, r, unit, extra) => $("motorFacts").append(fact(title, r ? `${num(r.value[1])} ${unit}` : "None", r ? `At ${num(r.speed)} m/s. ${likely(r.value, ` ${unit}`)}${extra || ""}` : "It cannot hold level flight."));
+  add("Longest flight", t.longest, "min"); add("Farthest flight", t.farthest, "km");
+  $("motorFacts").append(fact("In cruise", c.minutes[1] === null ? "None" : `${num(c.minutes[1])} min`, c.minutes[1] === null ? "Full throttle is not enough to cruise at this speed." : `${likely(c.minutes, " min")} ${num(c.km[1])} km. ${num(c.watts)} W from the battery, ${num(c.throttle_pct)}% throttle.`),
+    fact("Top speed", t.top_speed[1] === null ? "None" : `${num(t.top_speed[1])} m/s`, t.top_speed[1] === null ? "It cannot hold level flight." : likely(t.top_speed, " m/s")));
+  $("motorText").textContent = `Standing still at full throttle it pulls about ${num(s.thrust)} N, ${num(s.per_weight)} times its own weight, at ${num(s.amps)} A.`
+    + (s.too_much ? ` That is over the motor's limit of ${num(s.limit)} A. Use a smaller propeller or fewer cells.` : s.limit ? ` The motor's limit is ${num(s.limit)} A.` : " Check that against the limits of your motor and speed controller.")
+    + (t.make === "other" ? " The ranges are wide because the propeller is not marked as an APC: other makes with the same printed size can pull very differently." : "")
+    + (t.notes.length ? ` Take extra care with ${t.notes.join(" and ")}.` : "");
+  if (t.minutes[1].every((v) => v === null)) return [];
+  const one = (r, label, title, axis) => {
+    const ok = x.map((_, i) => i).filter((i) => r.every((k) => k[i] !== null)), pick = (k) => ok.map((i) => k[i]), best = under(x, r[1], Infinity);
+    const ch = chart({ label, from: 0, lines: [{ ...best, color: BLUE }], band: ok.length ? { x: pick(x), low: pick(r[0]), high: pick(r[2]) } : null, marks });
+    $("motor").append(box(title, axis, ch, key(["Best guess", BLUE], ["Likely range", BLUE, "solid", true])));
+    return (i) => { if (r[1][i] === null) ch.hide(); else ch.move(x[i], [r[1][i]]); };
+  };
+  return [one(t.minutes, "Flight time against speed.", "Flight time", "Minutes, against speed in m/s"), one(t.km, "Distance against speed.", "Distance", "Kilometres, against speed in m/s")];
+}
 
 // Pale to dark as a part nears its limit, then red once it stalls.
 const STEPS = ["#e3edf6", "#bfd5ea", "#8fb6da", "#5b92c5", "#2f6dab", "#174a80"], shade = (u) => (u >= 100 ? "#b3261e" : STEPS[Math.min(5, Math.floor(u / 100 * 6))]);
@@ -59,14 +85,16 @@ function show(answer) {
     fact("Your cruise speed", `${num(a.cruise_speed)} m/s`, `The air takes ${num(a.cruise_power[1])} W, ${num(a.cruise_power[1] / slow.power[1])} times what it takes at ${num(slow.speed)} m/s.`));
 
   const x = a.speed, marks = [{ x: a.cruise_speed, text: "Cruise" }];
+  const ceiling = Math.max(...a.drag[2]);
   const drag = chart({ label: "Drag against speed. The text above the charts gives the values at the chosen speed.", unit: "", from: 0, lines: [
     { x, y: a.parts.lift, color: ORANGE, dash: "8 5", thin: true }, { x, y: a.parts.friction, color: GREEN, dash: "2 4", thin: true },
-    ...(a.drag_known ? [{ x, y: a.parts.body, color: GREY, dash: "12 4 2 4", thin: true }] : []), { x, y: a.drag[1], color: BLUE }], band: { x, low: a.drag[0], high: a.drag[2] }, marks });
+    ...(a.drag_known ? [{ x, y: a.parts.body, color: GREY, dash: "12 4 2 4", thin: true }] : []), ...(a.motor ? [{ ...under(x, a.motor.full[1], ceiling), color: PURPLE, dash: "14 5" }] : []), { x, y: a.drag[1], color: BLUE }], band: { x, low: a.drag[0], high: a.drag[2] }, marks, top: ceiling });
   const power = chart({ label: "Power the air takes against speed.", from: 0, lines: [{ x, y: a.power[1], color: BLUE }], band: { x, low: a.power[0], high: a.power[2] }, marks });
   $("sweep").replaceChildren(
-    box("Drag in level flight", "Newtons, against speed in m/s", drag, key(["All drag", BLUE], ["Likely range", BLUE, "solid", true], ["From making lift", ORANGE, "dashed"], ["Friction on wing and tail", GREEN, "dotted"], ...(a.drag_known ? [["Body", GREY, "dashed"]] : []))),
+    box("Drag in level flight", "Newtons, against speed in m/s", drag, key(["All drag", BLUE], ["Likely range", BLUE, "solid", true], ["From making lift", ORANGE, "dashed"], ["Friction on wing and tail", GREEN, "dotted"], ...(a.drag_known ? [["Body", GREY, "dashed"]] : []), ...(a.motor ? [["Full throttle gives", PURPLE, "dashed"]] : []))),
     box("Power the air takes", "Watts, against speed in m/s", power, key(["Best guess", BLUE], ["Likely range", BLUE, "solid", true])));
 
+  const engine = motorPart(a.motor, x, marks);
   const m = a.map, out = m.span.map((v) => v * 100);
   $("stallText").textContent = `The stall starts ${m.words}, about ${pct(m.start)} of the way to the tip. ` + (m.outer_left_pct < 8
     ? "The outer wing is almost at its limit at that moment, so expect a wing to drop. More washout (tips twisted nose-down) or a wider tip gives it more in hand."
@@ -87,9 +115,9 @@ function show(answer) {
   $("foil").replaceChildren(
     box("Lift against angle", "Lift coefficient, against angle of attack in degrees. Curves stop at the stall", chart({ label: "Airfoil lift against angle.", unit: "°", lines: styles.map(([f, l]) => ({ x: f.angle, y: f.lift, ...l })) }), names),
     box("Friction drag against lift", "Drag coefficient, against lift coefficient", chart({ label: "Airfoil friction drag against lift.", from: 0, lines: styles.map(([f, l]) => ({ x: f.lift, y: f.drag, ...l })) }), names.cloneNode(true)));
-  $("fine").textContent = "Level flight with nobody turning or climbing. Power is what the air takes: the motor, speed controller and propeller lose more on top, which is not worked out here. The wing map leaves out the body and the propeller’s wash. This page decides no label.";
+  $("fine").textContent = `Level flight with nobody turning or climbing. ${a.motor ? "Flight times are for still air, landing with 20% of the charge left, and leave out what the camera, radio and servos use. Low ends of the ranges put more drag, a worse propeller and a worse speed controller together." : "Power is what the air takes: the motor, speed controller and propeller lose more on top."} The wing map leaves out the body and the propeller’s wash. This page decides no label.`;
 
-  moves = [(i) => drag.move(x[i], [a.drag[1][i]]), (i) => power.move(x[i], [a.power[1][i]]), drawWing, (i) => {
+  moves = [...engine, (i) => drag.move(x[i], [a.drag[1][i]]), (i) => power.move(x[i], [a.power[1][i]]), drawWing, (i) => {
     const most = Math.max(...m.used[i]), at = m.span[m.used[i].indexOf(most)];
     words.textContent = `At ${num(x[i])} m/s the hardest working part of the wing is ${pct(at)} of the way out, at ${pct(most)} of its limit. The wing flies at ${num(a.angle[i])}° with a lift coefficient of ${num(a.lift[i])}.`;
   }];
@@ -103,6 +131,7 @@ function move() {
   $("speedText").textContent = `${v.toFixed(1)} m/s`;
   $("speed").setAttribute("aria-valuetext", `${v.toFixed(1)} metres per second`);
   $("now").textContent = `Drag ${num(a.drag[1][i])} N. Power ${num(a.power[1][i])} W. Glides ${num(ratio)} m per metre down.` + (v < a.stall_speed[2] ? " May already be stalled." : "");
+  if (a.motor) $("now").textContent += a.motor.minutes[1][i] === null ? " Too fast for this motor." : ` Flies ${num(a.motor.minutes[1][i])} min and ${num(a.motor.km[1][i])} km on ${num(a.motor.watts[i])} W.`;
   for (const f of moves) f(i);
 }
 $("speed").addEventListener("input", move);

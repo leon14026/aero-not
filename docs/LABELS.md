@@ -89,6 +89,10 @@ They are for looking at. No label uses them.
 - **Air around the wing:** a slice through the wing, with speed or pressure contours. A second method (Hess and Smith panels) works this out, with the wing section turned until it lifts as much as that part of the wing does in the main solver. It matches the exact answer for a cylinder, and comes within about 2% of the exact lift of a Joukowski airfoil, a hard case with an infinitely thin back edge.
 - **What they leave out:** friction. So there is no wake, no turbulence, no flow breaking away, and no body or propeller. A full flow simulation such as Ansys Fluent or SolidWorks Flow Simulation shows those, and takes minutes to hours instead of a second.
 
+## Thrust from a motor
+
+With a `power` block, the thrust check uses the full-throttle thrust at cruise speed, and its range includes how far real propellers strayed from the formula. The lines between labels are the same as for a thrust you type in.
+
 ## Weight and balance
 
 With a parts list, mass and balance point are plain sums, and pitch inertia treats each part as an even bar. Height, glue and wiring are left out, so the real pitch inertia is taken as 0.8 to 1.25 times the sum (OURS). Without a list, the range for pitch inertia comes from published aircraft and is much wider.

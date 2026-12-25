@@ -101,3 +101,10 @@ RE_MIN, RE_MAX = 8.0e4, 6.0e6      # wing Reynolds number at stall speed / at cr
 MACH_MAX = 0.3
 ASPECT_RATIO_MIN = 4.0
 SWEEP_MAX_DEG = 25.0
+
+# --- Propeller, motor and battery ---
+# MEASURED (docs/PROPULSION.md): real / formula, for nine APC propellers it was fitted to and five from other makers.
+PROP_THRUST = {"apc": (0.83, 1.0, 1.2), "other": (0.6, 1.0, 1.65)}       # at the same speed and turns
+PROP_EFFICIENCY = {"apc": (0.90, 1.0, 1.13), "other": (0.80, 1.0, 1.07)}  # doing the same job
+CONTROLLER = (0.80, 0.90, 0.97)    # speed controller efficiency
+USABLE_CHARGE = 0.8                # OURS: the usual rule of landing with 20% left

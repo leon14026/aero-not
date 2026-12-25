@@ -8,11 +8,12 @@
 #slider label { font-weight: 600; font-size: 18px; }
 #slider input { display: block; width: 100%; height: 28px; margin: 2px 0; padding: 0; border: 0; background: none; accent-color: #f0b429; }
 #slider p { min-height: 1.45em; }
+#motorFacts { grid-template-columns: repeat(4, 1fr); margin-bottom: 22px; }
 .key { display: flex; flex-wrap: wrap; gap: 2px 16px; padding: 0; border: 0; font-size: 14px; color: var(--soft); }
 .key span::before { content: ""; display: inline-block; width: 22px; border-top: 3px var(--look, solid) var(--c); vertical-align: 4px; margin-right: 6px; }
 .key span.band::before { border: 0; height: 12px; background: rgba(31, 95, 168, .2); vertical-align: -1px; }
 @media (max-width: 760px) {
-  .facts { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .facts, #motorFacts { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   #slider { margin: 18px -16px; padding: 8px 16px; }
   .analyze .actions { flex-wrap: nowrap; } .analyze .select { min-width: 0; } .analyze .select select { width: 100%; } .analyze .actions .button { white-space: nowrap; }
 }

@@ -9,7 +9,7 @@ import math
 
 import numpy as np
 
-from . import physics, rules
+from . import physics, power, rules
 
 SPEEDS, SHOWN = 241, 61            # worked out / sent to the page
 RE_STEPS = 7                       # the airfoil model is run at this many Reynolds numbers, and read in between
@@ -84,7 +84,12 @@ def study(d, n):
     sound = cruise / n["mach"]
     lift_low, lift_high = rules.max_lift_band(n["reynolds_stall"])
     stalls = [stall / math.sqrt(lift_high), stall, stall / math.sqrt(lift_low)]
-    fastest = min(max(1.6 * cruise, 2.5 * stall), rules.MACH_MAX * sound, rules.RE_MAX * nu / c)
+    aim = max(1.6 * cruise, 2.5 * stall)
+    if d["power.motor_kv"] is not None:  # go far enough to find the top speed
+        extra = (n["drag_friction_n"] + n["drag_body_n"]) / cruise ** 2
+        reach = np.linspace(aim, 100, 80)
+        aim = max(aim, 1.2 * float(reach[np.argmax(power.Drive(d, rho).full(reach)[0] * d["power.motors"] < extra * reach ** 2)]))
+    fastest = min(aim, rules.MACH_MAX * sound, rules.RE_MAX * nu / c)
     v = np.linspace(stall, max(fastest, 1.2 * stall), SPEEDS)
     every = (SPEEDS - 1) // (SHOWN - 1)
     v[every * round((cruise - v[0]) / (v[-1] - v[0]) * (SHOWN - 1))] = cruise  # so the page can show the cruise speed itself
@@ -112,11 +117,11 @@ def study(d, n):
         return at[1], [min(at), max(at)], int(np.argmin(curves[1]))
 
     glide_at, glide_range, g = best(drag)
-    power = [x * v for x in drag]
-    long_at, long_range, p = best(power)
+    air = [x * v for x in drag]
+    long_at, long_range, p = best(air)
 
     slow = min(max(rules.DEFAULTS["speed_ratio_min"] * stall, v[0]), v[-1])  # the referee's own margin above the stall
-    s_power = [float(np.interp(slow, v, x)) for x in power]
+    s_power = [float(np.interp(slow, v, x)) for x in air]
     where, _ = strips(d, 0, 0)
     local_chord = d["wing.root_chord_m"] + (d["wing.tip_chord_m"] - d["wing.root_chord_m"]) * where
     tops = foil.top(np.outer(v, local_chord) / nu)
@@ -134,17 +139,52 @@ def study(d, n):
         "name": d["name"], "cruise_speed": cruise, "stall_speed": stalls, "drag_known": d["extra_drag_area_m2"] is not None,
         "speed": row(v), "lift": row(cl), "angle": row(balanced(d, cl)[0]),
         "drag": [row(x) for x in drag], "parts": {"lift": row(induced), "friction": row(friction), "body": row(body)},
-        "power": [row(x) for x in power],
+        "power": [row(x) for x in air],
+        "motor": drive_train(d, v, drag, rho, slow, keep) if d["power.motor_kv"] is not None else None,
         "glide": {"speed": glide_at, "range": glide_range, "ratio": [weight / drag[i][g] for i in (2, 1, 0)], "drag": float(drag[1][g])},
-        "longest": {"speed": long_at, "range": long_range, "power": [float(x[p]) for x in power], "sink": float(power[1][p] / weight)},
+        "longest": {"speed": long_at, "range": long_range, "power": [float(x[p]) for x in air], "sink": float(air[1][p] / weight)},
         "slow": {"speed": slow, "power": s_power, "too_close": long_at < slow},
-        "cruise_power": [float(np.interp(cruise, v, x)) for x in power],
+        "cruise_power": [float(np.interp(cruise, v, x)) for x in air],
         "map": {"span": where.tolist(), "used": used[keep].tolist(), "start": float(where[start]), "words": place(where[start]),
                 "outer_left_pct": 100 * (1 - outer), "first": climb[first].tolist(),
                 "wing": [d["wing.span_m"], d["wing.root_chord_m"], d["wing.tip_chord_m"], d["wing.sweep_deg"]]},
         "airfoils": [curves(d["wing.airfoil"], stall * c / nu, "At the stall"), curves(d["wing.airfoil"], cruise * c / nu, "In cruise")],
         "airfoil": d["wing.airfoil"], "tunnel": tunnel(d["wing.airfoil"], stall * c / nu, cruise * c / nu),
     }
+
+
+def drive_train(d, v, drag, rho, slow, keep):
+    """Flight time, distance and top speed with this motor, propeller and battery. Each has a (low, best, high) range:
+    low is more drag, a worse propeller and a worse speed controller all at once."""
+    drive = power.Drive(d, rho)
+    m, cruise = drive.motors, d["cruise_speed_ms"]
+    full = [np.maximum(drive.full(v, k)[0], 0) * m for k in drive.thrust_band]
+    cases = [drive.cruise(v, drag[2 - i] / m, efficiency=drive.power_band[i], controller=rules.CONTROLLER[i]) for i in range(3)]
+    watts, amps, throttle = cases[1][0] * m, cases[1][1], cases[1][2]
+    charge = 60 * rules.USABLE_CHARGE * drive.hours * drive.volts  # watt-minutes
+    minutes = [np.where(full[i] >= drag[2 - i], charge / (c[0] * m), np.nan) for i, c in enumerate(cases)]
+    far = [x * 60 * v / 1000 for x in minutes]
+
+    def peak(sets):
+        ok = np.where((v >= slow) & np.isfinite(sets[1]), sets[1], -1)
+        i = int(np.argmax(ok))
+        return {"speed": float(v[i]), "value": [float(x[i]) for x in sets]} if ok[i] > 0 else None
+
+    def fastest(i):
+        ok = np.nonzero(full[i] >= drag[2 - i])[0]
+        return float(v[ok[-1]]) if len(ok) else None
+
+    at = int(np.argmin(abs(v - cruise)))
+    still, still_amps, turns = (float(x[0]) for x in drive.full(0.0))
+    limit = d["power.motor_max_a"]
+    row = lambda x: np.asarray(x)[keep].tolist()
+    return {"full": [row(x) for x in full], "watts": row(np.where(full[1] >= drag[1], watts, np.nan)), "minutes": [row(x) for x in minutes], "km": [row(x) for x in far],
+            "longest": peak(minutes), "farthest": peak(far), "top_speed": [fastest(i) for i in range(3)], "end": float(v[-1]),
+            "cruise": {"watts": float(watts[at]), "amps": float(amps[at]), "throttle_pct": float(100 * throttle[at]), "minutes": [float(x[at]) for x in minutes],
+                       "km": [float(x[at]) for x in far]},
+            "still": {"thrust": still * m, "per_weight": still * m / (d["mass_kg"] * physics.G), "amps": still_amps, "rpm": turns * 60, "limit": limit,
+                      "too_much": limit is not None and still_amps > limit},
+            "make": d["power.prop_make"], "notes": power.limits(d)[1]}
 
 
 def curves(name, re, title):
@@ -184,5 +224,19 @@ def render(a):
     for i in range(0, len(a["speed"]), 6):
         used = max(a["map"]["used"][i])
         out.append(f"| {f(a['speed'][i])} | {f(a['drag'][1][i])} | {f(a['power'][1][i])} | {f(g['ratio'][1] * g['drag'] / a['drag'][1][i])} | {used * 100:.0f}% of its limit |")
+    t = a["motor"]
+    if t:
+        r = lambda x, unit="": f"{f(x[1])}{unit}, likely " + " to ".join("cannot fly level" if y is None else f(y) for y in (x[0], x[2]))
+        c, s = t["cruise"], t["still"]
+        out += ["", "## With this motor, propeller and battery", "", f"- In cruise: {f(c['throttle_pct'])}% throttle, {f(c['amps'])} A, {f(c['watts'])} W from the battery"]
+        if c["minutes"][1]:
+            out.append(f"- Flight time in cruise: {r(c['minutes'], ' minutes')}. Distance: {r(c['km'], ' km')}")
+        for k, title, unit in (("longest", "Longest flight", " minutes"), ("farthest", "Farthest flight", " km")):
+            if t[k]:
+                out.append(f"- {title}: at {f(t[k]['speed'])} m/s, {r(t[k]['value'], unit)}")
+        out.append(f"- Top speed in level flight: {'none, it cannot hold level flight' if t['top_speed'][1] is None else r(t['top_speed'], ' m/s')}")
+        out.append(f"- Standing still at full throttle: {f(s['thrust'])} N ({f(s['per_weight'])} times its weight), {f(s['amps'])} A"
+                   + (f". That is over the motor's limit of {f(s['limit'])} A: use a smaller propeller or fewer cells" if s["too_much"] else ""))
+        out.append("- Still air, landing with 20% of the charge left. The camera, radio and servos are not counted.")
     out += ["", "This decides no label. Run `check` for that."]
     return "\n".join(out)

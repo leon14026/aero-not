@@ -2,7 +2,7 @@
 import json
 import math
 
-from . import balance
+from . import balance, power
 
 NUM = (int, float)
 # path: (min, max, question to ask the user if it is missing)
@@ -36,6 +36,15 @@ NO_DEFAULT = {  # optional; the related check changes or is skipped when absent
     "fin.height_m": (0, 5),  # 0 means there is no fin
     "fin.chord_m": (0.02, 3),
     "fin.x_m": (0.05, 20),
+    "power.prop_diameter_in": (2, 40),
+    "power.prop_pitch_in": (1, 40),
+    "power.motor_kv": (50, 6000),
+    "power.motor_resistance_ohm": (0.001, 5),
+    "power.motor_no_load_a": (0, 20),
+    "power.motor_max_a": (1, 400),
+    "power.battery_cells": (1, 14),
+    "power.battery_mah": (50, 60000),
+    "power.motors": (1, 8),
     "requirements.max_stall_speed_ms": (1, 60),
     "requirements.speed_ratio_min": (1, 5),
     "requirements.static_margin_min_pct": (0, 50),
@@ -43,7 +52,16 @@ NO_DEFAULT = {  # optional; the related check changes or is skipped when absent
     "requirements.gust_ms": (0, 20),
     "requirements.thrust_ratio_min": (1, 10),
 }
-TEXT = {"name", "notes", "wing.airfoil", "tail.airfoil"}
+POWER = {  # give one of these and the rest are needed too
+    "power.prop_diameter_in": "What is the propeller's diameter, in inches? It is the first number printed on it (10 in 10x6).",
+    "power.prop_pitch_in": "What is the propeller's pitch, in inches? It is the second number printed on it (6 in 10x6).",
+    "power.motor_kv": "What is the motor's Kv (turns per minute per volt)?",
+    "power.motor_resistance_ohm": "What is the motor's internal resistance, in ohms? Its data sheet gives it, often in milliohms: 82 milliohm is 0.082.",
+    "power.motor_no_load_a": "What is the motor's no-load (idle) current, in amps? Its data sheet gives it.",
+    "power.battery_cells": "How many cells does the battery have in series (4 for a 4S)?",
+    "power.battery_mah": "What is the battery's capacity, in mAh?",
+}
+TEXT = {"name", "notes", "power.prop_make", "wing.airfoil", "tail.airfoil"}
 
 
 FROM_PARTS = ("mass_kg", "cg_x_m")  # worked out from the parts list when there is one
@@ -164,6 +182,24 @@ def parse(raw):
         if flat.get("fin.x_m") is None and out.get("fin.height_m"):
             out["fin.x_m"] = out.get("tail.x_m")
             defaults.append("fin.x_m")
+    if any(k.startswith("power.") and flat.get(k) is not None for k in flat):
+        questions += [f"{k}: {q}" for k, q in POWER.items() if flat.get(k) is None]
+        if flat.get("thrust_n") is not None:
+            problems.append("The motor, propeller and battery already set the thrust. Remove 'thrust_n' or the 'power' block, so they cannot disagree.")
+        if flat.get("power.motors") is None:
+            out["power.motors"] = 1.0
+            defaults.append("power.motors")
+        make = str(flat.get("power.prop_make") or "other").strip().lower()
+        if make not in ("apc", "other"):
+            problems.append("'power.prop_make' must be apc or other.")
+        out["power.prop_make"] = make
+        if flat.get("power.prop_make") is None:
+            defaults.append("power.prop_make")
+        for k in ("power.motors", "power.battery_cells"):
+            if out.get(k) and out[k] % 1:
+                problems.append(f"'{k}' must be a whole number.")
+        if not problems and not questions:
+            problems += power.limits(out)[0]
     for k in TEXT:
         if flat.get(k) is not None and not isinstance(flat[k], str):
             problems.append(f"'{k}' must be text.")

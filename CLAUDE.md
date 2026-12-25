@@ -14,7 +14,7 @@ There are two jobs here. Work out which one the user wants.
 5. If the user doesn't know a value, offer a sensible one and say why. Once they agree, use it and list the field under `"assumed"`.
 6. Explain the result: the label first, in plain words, then the check that decided it, then one or two changes worth trying.
 7. Run `python -m aeronot stress designs/<name>.json` when a design passes, or when they ask what could go wrong.
-   Run `python -m aeronot analyze designs/<name>.json` when they ask about speed, range, glide, power or how the wing stalls. Its power is what the air takes, before motor and propeller losses: say so.
+   Run `python -m aeronot analyze designs/<name>.json` when they ask about speed, range, glide, power or how the wing stalls. Without a `power` block its power is what the air takes, before motor and propeller losses: say so. With one it gives flight time, distance and top speed: always give the range too, and say it is for still air.
 8. To suggest a change, copy the file, edit it, run it, and show before and after. Never describe an improvement you have not run.
 9. If they want to see it, build it or get real weights, and you have a 3D modelling tool (such as Claude's 3D Builds), see "Handing a design to 3D modelling" below.
 
@@ -49,6 +49,7 @@ Rules for this job:
 - `aeronot/spec.py` reads the design, `physics.py` calculates, `rules.py` holds every label, limit and error band, `referee.py` decides, `report.py` prints.
 - `balance.py` adds up a parts list and finds where the balance point may sit. It decides no label.
 - `analysis.py` does the Analyze page (`web/analyze.html`): speed sweep, stall map and airfoil curves. It decides no label, and its cruise drag must match `physics.analyse`.
+- `power.py` is the motor, propeller and battery. Its formula and ranges come from docs/PROPULSION.md: the UIUC propeller tables behind it state no reuse terms, so never commit them.
 - `airflow.py` makes the airflow pictures. They never decide a label, and they must stay hidden when the wing is stalled.
 - `flight.py` gives the flying game its numbers (`web/fly.html`, `game.js`). `web/flight.js` adds those forces up through time: the one place JavaScript does physics. `web/trials.js` runs fixed tests in that motion for the Compare page (`compare.html`). The game and the tests never decide or change a label, and anything estimated goes in its `guesses` list.
 - The web page is `web/` (plain HTML, CSS and JavaScript, no framework). `aeronot/api.py` is its only way into the engine. `web/worker.js` runs the engine in Pyodide off the main thread. The checker page never calculates an aerodynamic number itself.

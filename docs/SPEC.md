@@ -55,8 +55,9 @@ Positions are measured backwards from the front edge of the wing root.
 | `fin.x_m` | Front edge of the wing root to front edge of the fin. Without it, the fin lines up with the tail. |
 | `body_depth_m` | Tallest part of the body, without wing or fin. Needed with a fin, because the body works against it. |
 | `pitch_inertia_kg_m2` | Measured or CAD pitch inertia. Without it, it is estimated from the length, with a wide range. |
-| `thrust_n` | Available thrust at cruise speed. Turns on the thrust check. |
+| `thrust_n` | Available thrust at cruise speed. Turns on the thrust check. Not together with a `power` block. |
 | `extra_drag_area_m2` | Drag area of everything except wing and tail (drag coefficient times area). Without it, the thrust check can fail but never pass. |
+| `power.*` | The motor, propeller and battery. See below. Replaces `thrust_n`. |
 | `requirements.max_stall_speed_ms` | Turns on a stall speed limit, such as a hand-launch speed. |
 | `requirements.speed_ratio_min` | Replaces the standard limit of 1.3. |
 | `requirements.static_margin_min_pct` | Replaces the standard limit of 5. |
@@ -65,3 +66,18 @@ Positions are measured backwards from the front edge of the wing root.
 | `requirements.thrust_ratio_min` | Replaces the standard limit of 1.5. |
 | `assumed` | List of field names that were guessed. Shown in the report. |
 | `name`, `notes` | Text. |
+
+## Motor, propeller and battery
+
+The `power` block works out the thrust at any speed, so it turns on the thrust check and gives flight time, distance and top speed in `analyze`. If you give one of the first seven, all seven are needed.
+
+| Field | |
+|---|---|
+| `power.prop_diameter_in`, `power.prop_pitch_in` | In inches, as printed: a 10x6 is 10 and 6. Covered: 7 to 14 inch, pitch 0.45 to 0.95 of the diameter, two blades |
+| `power.motor_kv` | Turns per minute per volt |
+| `power.motor_resistance_ohm` | Internal resistance. 82 milliohm is 0.082 |
+| `power.motor_no_load_a` | No-load (idle) current |
+| `power.battery_cells`, `power.battery_mah` | Cells in series, and capacity |
+| `power.prop_make` | `apc` or `other` (default). APC propellers get narrower ranges |
+| `power.motor_max_a` | The motor's current limit, to warn when full throttle goes over it |
+| `power.motors` | How many motors, sharing one battery (default 1) |

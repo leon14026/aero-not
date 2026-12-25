@@ -47,6 +47,7 @@ export function launch(m, height = 30) {
 }
 
 // stick: { pitch, roll, yaw } from -1 to 1, throttle from 0 to 1. wind: air movement in the world, m/s.
+const along = (line, x) => { const i = line.findIndex((p) => p[0] > x); if (i < 1) return line[i ? line.length - 1 : 0][1]; const [a, b] = [line[i - 1], line[i]]; return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]); };
 export function forces(m, s, stick, wind) {
   const still = back(s.q, wind), u = s.v[0] - still[0], v = s.v[1] - still[1], w = s.v[2] - still[2];
   const V = Math.max(Math.hypot(u, v, w), 0.5), alpha = Math.atan2(w, u), slip = Math.asin(clamp(v / V, -1, 1));
@@ -67,7 +68,8 @@ export function forces(m, s, stick, wind) {
   const round = m.Cn_beta * slip + m.Cn_p * p * half + m.Cn_r * r * half + m.Cn_rudder * stick.yaw;
 
   // A propeller pushes less the faster it flies (ESTIMATE). It gives the stated thrust at cruise.
-  const thrust = m.thrust * stick.throttle * clamp(1.6 - 0.6 * V / m.cruise_speed, 0, 1.6);
+  // With a motor in the design file, the engine gives full thrust at each speed instead.
+  const thrust = stick.throttle * (m.thrust_curve ? along(m.thrust_curve, V) : m.thrust * clamp(1.6 - 0.6 * V / m.cruise_speed, 0, 1.6));
   const [ca, sa] = [Math.cos(alpha), Math.sin(alpha)];
   return {
     force: [push * (lift * sa - drag * ca) + thrust, push * side, push * (-lift * ca - drag * sa)],
