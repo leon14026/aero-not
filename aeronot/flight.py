@@ -15,7 +15,6 @@ from . import physics, power, rules
 ELEVATOR_DEG = 9.0      # full stick, as the same push as turning the whole tail this far
 ROLL_FULL = 0.09        # wing tip speed / flight speed at full aileron: a lively trainer
 RUDDER_SHARE = 0.45     # a full rudder turns the nose as hard as this share of a 15 degree slip on the fin
-ROLL_GYRATION = 0.13    # radius of gyration / span, about the roll axis
 
 
 # What a failed check should feel like in the game. Each was measured in the game itself (tests/test_aeronot.py).
@@ -75,7 +74,7 @@ def model(d, n):
     else:
         pitch = d["mass_kg"] * (rules.GYRATION[1] * length / 2) ** 2
         guesses.append("how the weight is spread along the body")
-    roll = d["mass_kg"] * (ROLL_GYRATION * b) ** 2
+    roll = d["mass_kg"] * (rules.ROLL_GYRATION[1] * b) ** 2
 
     q = 0.5 * n["air_density_kg_m3"] * d["cruise_speed_ms"] ** 2 * s
     lift = n["cl_cruise"]

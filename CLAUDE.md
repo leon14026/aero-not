@@ -48,6 +48,7 @@ Rules for this job:
 - Work in small sprints from `docs/BACKLOG.md`. Update it in the same pull request.
 - `aeronot/spec.py` reads the design, `physics.py` calculates, `rules.py` holds every label, limit and error band, `referee.py` decides, `report.py` prints.
 - The solver sees wing, tail and fin only. `physics.stability_losses` corrects its pitch stability for the body and propeller. `scripts/measure_aircraft.py` compares with measured aircraft (`docs/aircraft.json`, `docs/naca711.json`) and writes `docs/WHOLE_AIRCRAFT.md`: run it after changing the physics or a range.
+- `sideways.py` does weaving and spirals from the four-equation model. Its ranges are in `rules.py`, and `docs/sideways.json` holds the published aircraft they are checked against.
 - `balance.py` adds up a parts list and finds where the balance point may sit. It decides no label.
 - `analysis.py` does the Analyze page (`web/analyze.html`): speed sweep, stall map and airfoil curves. It decides no label, and its cruise drag must match `physics.analyse`.
 - `power.py` is the motor, propeller and battery. Its formula and ranges come from docs/PROPULSION.md: the UIUC propeller tables behind it state no reuse terms, so never commit them.

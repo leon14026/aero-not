@@ -10,7 +10,7 @@ import sys
 import numpy as np
 import pytest
 
-from aeronot import balance, airflow, analysis, api, flight, physics, power, referee, report, rules, spec
+from aeronot import balance, airflow, analysis, api, flight, physics, power, referee, report, rules, sideways, spec
 from aeronot.rules import CANT, CATASTROPHIC, DYNAMIC, PASS, SLUGGISH
 
 ROOT = pathlib.Path(__file__).parent.parent
@@ -285,6 +285,53 @@ def test_ranges_cover_measured_aircraft(aircraft):
             assert low <= least and most <= high, key
 
 
+SIDEWAYS = json.loads((ROOT / "docs/sideways.json").read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("aircraft", SIDEWAYS, ids=lambda a: a["name"])
+def test_sideways_ranges_cover_published_aircraft(aircraft):
+    for key, (least, most, low, _, high) in measure_aircraft.swing(aircraft, AIRCRAFT).items():
+        assert low <= most and least <= high * 1.01, key
+
+
+def test_sideways_equations_give_back_the_motions_of_a_drone_in_flight():
+    """Ultra Stick 25e, identified in flight (Dorobantu, equation 26). Its paper: weaving 4.96 rad/s, damping 0.33, roll 12.5 rad/s, slow spiral."""
+    a = np.array([[-0.64, 0.46 / 19, -18.21 / 19, 9.8 / 19], [-2.02 * 19, -12.47, 4.05, 0], [1.30 * 19, 0.86, -3.09, 0], [0, 1, 0, 0]])
+    speed, damping, growth, roll = sideways.read(a)
+    assert speed == pytest.approx(4.96, rel=0.02) and damping == pytest.approx(0.33, abs=0.04)
+    assert 1 / roll == pytest.approx(12.53, rel=0.02) and -0.04 < growth < 0
+
+
+def test_sideways_equations_match_hand_formulas():
+    """With slip and bank held still, rolling must die out at push x span x Cl_p x span / (2 V) / inertia."""
+    k = {name: 0.0 for name in ("CY_beta", "CY_p", "CY_r", "Cl_beta", "Cl_r", "Cn_beta", "Cn_p", "Cn_r")} | {"Cl_p": -0.5}
+    a = sideways.equations(k, 1.6, 16, 1.225, 0.43, 1.8, 0.08, 0.14)
+    push = 0.5 * 1.225 * 16 ** 2 * 0.43
+    assert a[1, 1] == pytest.approx(-0.5 * push * 1.8 * 1.8 / 32 / 0.08) and a[0, 3] == pytest.approx(9.80665 / 16) and a[0, 2] == -1
+
+
+def test_a_big_fin_spirals_and_dihedral_cures_it():
+    def growth(**changes):
+        return next(c for c in referee.check(design(**changes))["checks"] if c["key"] == "spiral")
+    big = {"fin__height_m": 0.45, "fin__chord_m": 0.32}
+    flat, bent = growth(**big, wing__dihedral_deg=0), growth(**big, wing__dihedral_deg=6)
+    assert flat["words"] == "Possibly dynamic" and bent["words"] == "Pass" and bent["best"] < growth()["best"] < flat["best"]
+    # The limit is the military one for a Cessna, twice as large for an aircraft a quarter of the span.
+    limit = lambda span: rules.scales(rules.DEFAULTS, None, span)["spiral"][0][1]
+    assert limit(11) == pytest.approx(100 * math.log(2) / 20, rel=1e-4) and limit(2.75) == pytest.approx(2 * limit(11))
+
+
+def test_much_dihedral_with_a_small_fin_weaves():
+    damping = lambda dihedral: sideways.study(d := design(wing__dihedral_deg=dihedral, fin__height_m=0.17, fin__chord_m=0.13), physics.analyse(d),
+                                              physics.straighten(d, physics.analyse(d)))["weave"][1]
+    assert damping(12) < damping(3)
+
+
+def test_sideways_motions_are_left_out_when_the_fin_cannot_hold_it():
+    keys = lambda d: {c["key"] for c in referee.check(d)["checks"]}
+    assert {"weave", "spiral"} <= keys(design()) and not {"weave", "spiral"} & (keys(design(fin={"height_m": 0})) | keys(design(fin={})))
+
+
 def test_pitch_stability_matches_nine_aircraft_in_flight():
     """NACA Report 711. The solver alone is 5 to 12 points too stable for every one of them."""
     rows = [measure_aircraft.flown(r) for r in NACA["rows"]]
@@ -346,7 +393,7 @@ def test_neutral_point_is_where_the_margin_runs_out():
 
 
 def test_the_whole_aircraft_page_is_up_to_date():
-    assert (ROOT / "docs/WHOLE_AIRCRAFT.md").read_text(encoding="utf-8") == measure_aircraft.report(AIRCRAFT, NACA)
+    assert (ROOT / "docs/WHOLE_AIRCRAFT.md").read_text(encoding="utf-8") == measure_aircraft.report(AIRCRAFT, NACA, SIDEWAYS)
 
 
 def test_the_fin_stands_on_the_tail_unless_the_tail_is_on_the_fin():
@@ -405,7 +452,7 @@ def test_a_small_fin_is_not_a_pass_and_a_bigger_one_helps():
 
 def test_the_fin_leaves_every_other_check_alone():
     with_fin, without = (referee.check(design(fin=f))["checks"] for f in (TRAINER["fin"], {}))
-    assert [c for c in with_fin if c["key"] != "straighten"] == without
+    assert [c for c in with_fin if c["key"] not in ("straighten", "weave", "spiral")] == without
 
 
 def test_missing_fin_is_said_and_half_a_fin_is_asked_about():
@@ -865,14 +912,14 @@ console.log(JSON.stringify([go(0, 99, 101), go(5.9, 99, 101), go(6.1, 99, 101), 
 
 
 EXAMPLE_LABELS = {"trainer": PASS, "parts_list": PASS, "two_kilo_drone": DYNAMIC, "nose_heavy": SLUGGISH, "small_fin": DYNAMIC, "heavy_ends": DYNAMIC,
-                  "tail_heavy": CATASTROPHIC, "tiny_fin": CATASTROPHIC}
+                  "tail_heavy": CATASTROPHIC, "tiny_fin": CATASTROPHIC, "big_fin": DYNAMIC}
 
 
 def test_every_example_has_the_label_it_is_there_to_show():
     assert set(EXAMPLE_LABELS) == {p.stem for p in (ROOT / "examples").glob("*.json")}
     for name, label in EXAMPLE_LABELS.items():
         r = referee.check(spec.parse(example(name)))
-        assert r["verdict"] == label and r["certain"] == (name != "two_kilo_drone"), name
+        assert r["verdict"] == label and r["certain"] == (name not in ("two_kilo_drone", "big_fin")), name
 
 
 def test_each_fault_feels_the_way_the_game_says():
@@ -891,6 +938,16 @@ console.log(JSON.stringify({ pull, after, swing }));"""
     for name in ("nose_heavy", "heavy_ends", "small_fin", "tiny_fin", "tail_heavy"):
         assert json.loads(api.handle("fly", json.dumps(example(name))))["feel"], name
     assert not json.loads(api.handle("fly", json.dumps(TRAINER)))["feel"]
+
+
+def test_the_game_spirals_the_same_way():
+    """The game adds up the full motion by its own code. A 10 degree bank, hands off, for 6 seconds."""
+    script = """const s = f.launch(m, 600); s.q = f.fromAngles(10 / 57.3, m.alpha, 0); for (let i = 0; i < 360; i++) f.fly(m, s, hold, still, 1 / 60);
+console.log(JSON.stringify(Math.abs(f.angles(s.q).roll) * 57.3));"""
+    bent = json.loads(json.dumps(example("trainer")))
+    bent["wing"]["dihedral_deg"] = 8
+    assert game(bent, script) < 10 < game(example("big_fin"), script)
+    assert game(example("trainer"), script) < game(example("big_fin"), script)
 
 
 def compared(*names):

@@ -35,12 +35,17 @@ DAMPING_PASS = 0.3                 # every swinging motion should damp at least 
 # How strongly the aircraft straightens after a sideways push: yaw stiffness (Cn-beta) as a % of Raymer's
 # target of 0.001 per degree for slow aircraft.
 YAW_TARGET_PER_DEG = 0.001
+# Sideways motions, from the US military standard MIL-F-8785C, light aircraft in cruise, level 1.
+WEAVE_PASS = 0.08                  # damping ratio of the weaving (Dutch roll)
+SPIRAL_DOUBLE_S = 20.0             # a small bank should take at least this long to double, for an aircraft of SPIRAL_SPAN_M
+SPIRAL_SPAN_M = 11.0               # about a Cessna 172. Smaller aircraft live faster: time scales with the square root of span
 YAW_PASS_PCT = 80.0                # OURS: about what was measured in flight on the Ultra Stick 25e drone (82)
 
 
 def scales(lim, max_stall_speed=None, span=1.0):
     """The labels along each check's scale, as (from, to, label)."""
     froude = (9.80665 / span) ** 0.5
+    spiral = 100 * 0.693147 / SPIRAL_DOUBLE_S * (SPIRAL_SPAN_M / span) ** 0.5  # % per second
     return {
         "speed_ratio": [(-INF, 1.0, CATASTROPHIC), (1.0, lim["speed_ratio_min"], DYNAMIC),
                         (lim["speed_ratio_min"], INF, PASS)],
@@ -58,6 +63,8 @@ def scales(lim, max_stall_speed=None, span=1.0):
                        (NOSE_SPEED_MIN * froude, NOSE_SPEED_PASS * froude, DYNAMIC),
                        (NOSE_SPEED_PASS * froude, INF, PASS)],
         "nose_damping": [(-INF, 0.0, CATASTROPHIC), (0.0, DAMPING_PASS, DYNAMIC), (DAMPING_PASS, INF, PASS)],
+        "weave": [(-INF, 0.0, CATASTROPHIC), (0.0, WEAVE_PASS, DYNAMIC), (WEAVE_PASS, INF, PASS)],
+        "spiral": [(-INF, spiral, PASS), (spiral, INF, DYNAMIC)],
         "straighten": [(-INF, 0.0, CATASTROPHIC), (0.0, YAW_PASS_PCT, DYNAMIC), (YAW_PASS_PCT, INF, PASS)],
     }
 
@@ -93,6 +100,14 @@ BODY_FILL = (0.30, 0.42, 0.60)     # ASSUMED: body volume / (length x depth squa
 # MEASURED (docs/WHOLE_AIRCRAFT.md): real / solver. Small plate wings gave 1.04 to 1.28, the fins of three aircraft 1.08 to 1.28,
 # and full-size tails as low as 0.88 (NACA Report 711, figure 7).
 FIN_LIFT = (0.88, 1.15, 1.30)
+
+
+# Sideways motions: how far real aircraft are from the solver (docs/WHOLE_AIRCRAFT.md, "Sideways motions").
+DIHEDRAL_EFFECT = (-0.055, 0.0, 0.02)  # added to roll from slip. The Cessna's high wing adds -0.054; low end of wings OURS
+YAW_DAMPING = (0.85, 1.0, 2.8)     # times the solver's. Cessna 172 1.05, Ultra Stick 25e in flight 2.8
+ROLL_FROM_YAW = (0.85, 1.0, 1.35)  # times the solver's. Cessna 172 1.34
+YAW_FROM_ROLL = (0.0, 0.0, 0.09)   # added. Ultra Stick 25e in flight +0.09
+ROLL_GYRATION = (0.10, 0.13, 0.17)  # roll radius of gyration / span. Cessna 172 0.10, Ultra Stick 120 0.14 to 0.17, 25e 0.17
 
 
 def blend(band, reynolds):

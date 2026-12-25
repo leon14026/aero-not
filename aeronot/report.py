@@ -1,4 +1,5 @@
 """Plain-text (markdown) reports."""
+import math
 
 
 def _n(x, digits=3):
@@ -54,7 +55,7 @@ def render(r):
             f"- Lift-to-drag ratio: {_n(n['lift_to_drag'])}{drag}",
             f"- Neutral point: {_n(n['neutral_point_x_m'])} m behind the wing root's front edge "
             "(the balance point must stay ahead of it)",
-            *_losses(n),
+            *_losses(n), *_sideways(r["sideways"]),
             f"- Wing area: {_n(n['wing_area_m2'])} m2, aspect ratio {_n(n['aspect_ratio'])}, "
             f"Reynolds number {_n(n['reynolds_cruise'])}", ""]
     if r["motion"] and r["motion"]["settle_s"] is not None:
@@ -73,6 +74,13 @@ def render(r):
 def _losses(n):
     known = [f"{_n(n[k])} from the {what}" for k, what in (("body_loss_pct", "body"), ("prop_loss_pct", "propeller")) if n[k] is not None]
     return [f"- Pitch stability lost, already taken off (% of chord): {', '.join(known)}"] if known else []
+
+
+def _sideways(s):
+    if not s:
+        return []
+    weave = f", weaving about once every {_n(2 * math.pi / s['weave_speed'][1], 2)} s" if s["weave_speed"][1] else ", no weaving"
+    return [f"- Sideways: a roll stops in about {_n(3 * s['roll_time'][1], 2)} s once you let go{weave}"]
 
 
 def render_stress(name, rows):
