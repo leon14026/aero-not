@@ -707,7 +707,7 @@ while (s.state === "flying" && s.time < 120 && k < hoops.length) {
   const up = s.at[2] - o.at[2], from = [...s.at], want = f.clamp(up * 0.03, -0.25, 0.25);
   f.fly(m, s, { pitch: f.clamp((want - a.pitch) * 1.2 - s.w[1] * 0.15 + Math.abs(a.roll) * 0.15, -0.5, 0.5), roll: f.levelWings(m, s, f.clamp(turn * 1.6, -1, 1)),
     yaw: 0, throttle: f.clamp(m.throttle + 0.15 + up * 0.03, 0, 1) }, still, 1 / 60);
-  if (f.through(o, from, s.at)) k++;
+  if (f.passed(o, from, s.at) > 0) k++;
 }
 console.log(JSON.stringify([k, hoops.length]));"""
     done, hoops = game(TRAINER, pilot)
@@ -730,3 +730,9 @@ def test_a_design_far_too_heavy_falls_in_the_game_too():
     raw = TRAINER | {"mass_kg": 40}
     assert referee.check(spec.parse(raw))["verdict"] == CATASTROPHIC
     assert game(raw, HANDS_OFF)["height"] < 150
+
+
+def test_flying_past_a_hoop_counts_as_a_miss():
+    script = """const o = { at: [100, 0, -30], way: 0, size: 6 }, go = (y, a, b) => f.passed(o, [a, y, -30], [b, y, -30]);
+console.log(JSON.stringify([go(0, 99, 101), go(5.9, 99, 101), go(6.1, 99, 101), go(0, 90, 95), go(0, 101, 99)]));"""
+    assert game(TRAINER, script) == [1, 1, -1, 0, 0]
