@@ -1,0 +1,35 @@
+:root { --a: #1f5fa8; --b: #c2500a; }
+body.compare { display: block; height: auto; }
+.compare main { display: block; max-width: 1080px; margin: 0 auto; padding: 20px 24px 40px; }
+.actions .button { display: inline-flex; align-items: center; height: 36px; padding: 0 13px; border: 1px solid #55708a; border-radius: 4px; color: #fff; font-weight: 500; text-decoration: none; }
+.actions .button:hover { background: #24475f; }
+#picks { display: grid; grid-template-columns: 1fr 1fr auto; gap: 14px 28px; align-items: end; }
+.pick h2 { display: flex; gap: 10px; align-items: center; font-size: 20px; line-height: 1.2; font-weight: 600; overflow-wrap: anywhere; }
+.pick i { flex: none; width: 28px; height: 0; border-top: 4px solid var(--a); }
+.pick.b i { border-top: 4px dashed var(--b); }
+.pick > p { min-height: 1.5em; font-weight: 600; }
+.pick .row { display: flex; gap: 8px; margin-top: 6px; }
+.pick label { flex: 1; min-width: 0; }
+.compare select, .compare main button { height: 36px; padding: 0 12px; border: 1px solid #9db0bd; border-radius: 4px; background: #fff; font-weight: 500; white-space: nowrap; }
+.compare select { width: 100%; }
+.compare main button:hover { background: #dce7ee; }
+.how { margin: 14px 0 20px; color: var(--soft); max-width: 75ch; }
+#status { max-width: 60ch; }
+.gist { font-size: 24px; line-height: 1.25; font-weight: 600; max-width: 48ch; margin: 4px 0 6px; }
+.changed { margin-bottom: 20px; max-width: 80ch; }
+.charts { display: grid; grid-template-columns: 1fr 1fr; gap: 26px 34px; }
+.chart h3 { font-size: 18px; font-weight: 600; }
+.chart > p { color: var(--soft); font-size: 14px; }
+.chart > p.read { margin-top: 4px; color: var(--ink); font-size: 15px; }
+.chart svg { display: block; width: 100%; height: auto; margin-top: 6px; background: var(--paper); }
+.chart text { font: 400 14px Barlow, system-ui, sans-serif; fill: var(--soft); }
+.sides { margin-top: 28px; overflow-x: auto; }
+.sides h3 { font-size: 18px; margin-bottom: 4px; }
+.sides td { font-weight: 500; }
+.sides td small { display: block; font-size: 13px; color: var(--soft); font-weight: 400; }
+.fine { margin-top: 20px; color: var(--soft); font-size: 14px; max-width: 80ch; }
+@media (max-width: 760px) {
+  .compare main { padding: 16px 16px 30px; }
+  #picks, .charts { grid-template-columns: minmax(0, 1fr); }
+  #swap { justify-self: start; }
+}

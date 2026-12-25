@@ -77,10 +77,14 @@ Short sprints. Each one ends with something usable.
 - [x] Labels in the Examples list, and a "What to expect" line in the game, each one measured by a test
 - [ ] Wheel positions as design fields, if a real design needs them
 
-## Sprint 13: download once (0.9.1, this version)
+## Sprint 13: download once (0.9.1, done)
 
 - [x] The browser keeps its own copy of Python and the solver, so a refresh or a new version of the site does not download them again
-- [ ] Compare two designs side by side: how each answers the same pull, gust and turn
+
+## Sprint 14: compare (0.10, this version)
+
+- [x] Two designs side by side: the same pull, gust, roll and take-off, and every check
+- [x] Before and after: the checker's Compare button keeps the first design and replaces the second
 
 ## Next: the ranges still marked ASSUMED
 

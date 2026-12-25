@@ -60,6 +60,13 @@ with sync_playwright() as p:
     print(f"big files downloaded: {first} on the first visit, {len(Quiet.big) - first} after a refresh")
     if not first or len(Quiet.big) > first:
         errors.append("a refresh downloads the solver again")
+    page.click("#compare")
+    page.wait_for_selector(".gist", timeout=120_000)
+    print("compare:", page.inner_text(".gist"), "|", page.locator(".chart path").count(), "lines")
+    if page.locator(".chart path").count() != 8:
+        errors.append("the comparison is missing a line")
+    page.goto(page.url.replace("compare.html", ""))
+    page.wait_for_selector(".check", timeout=120_000)
     page.click("#fly")  # the game, with the design that is open
     page.wait_for_selector("#setup:visible", timeout=120_000)
     page.click("[data-wind=calm]")
