@@ -63,7 +63,8 @@ POWER = {  # give one of these and the rest are needed too
     "power.battery_cells": "How many cells does the battery have in series (4 for a 4S)?",
     "power.battery_mah": "What is the battery's capacity, in mAh?",
 }
-TEXT = {"name", "notes", "power.prop_make", "wing.airfoil", "tail.airfoil"}
+TEXT = {"name", "notes", "power.prop_make", "wing.airfoil", "wing.position", "tail.airfoil"}
+POSITIONS = ("high", "middle", "low")
 
 
 FROM_PARTS = ("mass_kg", "cg_x_m")  # worked out from the parts list when there is one
@@ -205,6 +206,10 @@ def parse(raw):
     for k in TEXT:
         if flat.get(k) is not None and not isinstance(flat[k], str):
             problems.append(f"'{k}' must be text.")
+    place = str(flat.get("wing.position") or "").strip().lower()
+    if place and place not in POSITIONS:
+        problems.append("'wing.position' must be high, middle or low: where the wing sits on the body.")
+    out["wing.position"] = place or None
     out["name"] = str(flat.get("name") or "unnamed design")
     out["wing.airfoil"] = str(flat.get("wing.airfoil") or "").strip().lower()
     out["tail.airfoil"] = str(flat.get("tail.airfoil") or "naca0012").strip().lower()

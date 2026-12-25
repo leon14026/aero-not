@@ -270,6 +270,10 @@ def design(parts, speed, name=None, thrust=None, airfoil=None, real=False, drag_
     if body is not None:
         out["body_depth_m"] = r(body[..., 2].max() - body[..., 2].min(), 3)
         out["body_width_m"] = r(body[..., 1].max() - body[..., 1].min(), 3)
+        half_deep = (body[..., 2].max() - body[..., 2].min()) / 2
+        height = -(body[..., 2].max() + body[..., 2].min()) / 2 / half_deep  # the wing root is at height 0
+        out["wing"]["position"] = "high" if height > 0.5 else "low" if height < -0.5 else "middle"
+        notes.append(f"The wing sits {out['wing']['position']} on the body. Correct wing.position if that looks wrong.")
     if group(parts, "fin") is None:
         notes.append("No part called 'fin', so the sideways check is off.")
     elif body is None:

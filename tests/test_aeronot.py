@@ -322,6 +322,39 @@ def test_a_big_fin_spirals_and_dihedral_cures_it():
     assert limit(11) == pytest.approx(100 * math.log(2) / 20, rel=1e-4) and limit(2.75) == pytest.approx(2 * limit(11))
 
 
+def test_wing_height_formula_matches_nacas_tunnel_models():
+    """TN 2504: about +5 degrees of effective dihedral with a high wing and -4 with a low one. One degree is 0.00016 to 0.0002 per degree of slip.
+    Report 1224: a body twice as wide has about four times the effect (2 degrees, then 8)."""
+    degrees = [measure_aircraft.tunnel(1 / 3) / per for per in (0.0002, 0.00016)]
+    assert 3.5 < degrees[0] < 5 and 4 < degrees[1] < 5.5 and measure_aircraft.tunnel(-1 / 3) == -measure_aircraft.tunnel(1 / 3)
+    assert sideways.body_dihedral(2.31, 3, 9, 36.5) == pytest.approx(4 * sideways.body_dihedral(2.31, 1.5, 4.5, 36.5))
+
+
+def test_the_spiral_best_guess_is_close_once_the_wing_position_is_known():
+    for a in SIDEWAYS:
+        least, most, _, best, _ = measure_aircraft.swing(a, AIRCRAFT)["spiral"]
+        assert least - 0.5 <= best <= most + 0.5, a["name"]
+
+
+def test_sideways_ranges_cover_the_published_spirals_without_the_wing_position():
+    unknown = [a | {"design": a["design"] | {"wing": {k: v for k, v in a["design"]["wing"].items() if k != "position"}}} for a in AIRCRAFT]
+    for a in SIDEWAYS:
+        least, most, low, _, high = measure_aircraft.swing(a, unknown)["spiral"]
+        assert low <= least and most <= high, a["name"]
+
+
+def test_wing_position_moves_the_sideways_motions_and_nothing_else():
+    results = {p: referee.check(design(wing__position=p)) for p in (None, "high", "Middle", "low")}
+    spiral = {p: next(c for c in r["checks"] if c["key"] == "spiral") for p, r in results.items()}
+    assert spiral["high"]["best"] < spiral["Middle"]["best"] < spiral["low"]["best"] and spiral["Middle"]["best"] == spiral[None]["best"]
+    assert all(spiral[None]["high"] > spiral[p]["high"] for p in ("high", "Middle"))
+    assert "more accurate" in spiral[None]["note"] and "more accurate" not in spiral["high"]["note"]
+    rest = [[c for c in r["checks"] if c["key"] not in ("weave", "spiral")] for r in results.values()]
+    assert all(x == rest[0] for x in rest)
+    with pytest.raises(spec.SpecError, match="high, middle or low"):
+        design(wing__position="top")
+
+
 def test_much_dihedral_with_a_small_fin_weaves():
     damping = lambda dihedral: sideways.study(d := design(wing__dihedral_deg=dihedral, fin__height_m=0.17, fin__chord_m=0.13), physics.analyse(d),
                                               physics.straighten(d, physics.analyse(d)))["weave"][1]
@@ -726,6 +759,7 @@ def test_a_model_is_measured_whichever_way_it_faces(tmp_path, facing):
     d, notes = from_model.design(from_model.read(model_file(tmp_path / "m.json", swept_model(), m)), 15)
     assert d["wing"]["airfoil"] == "sd7037" and d["tail"]["airfoil"] in ("naca0010", "n0010")
     want = {"span_m": 1.8, "root_chord_m": 0.25, "tip_chord_m": 0.15, "incidence_deg": 2.5, "washout_deg": 2, "sweep_deg": 10, "dihedral_deg": 4}
+    assert d["wing"]["position"] == "high"  # the body hangs below it
     for k, v in want.items():
         assert d["wing"][k] == pytest.approx(v, abs=0.15 if k.endswith("deg") else 0.003), k
     assert d["tail"]["x_m"] == pytest.approx(0.8, abs=0.002) and d["tail"]["z_m"] == pytest.approx(0.05, abs=0.002)
@@ -779,7 +813,8 @@ def test_page_gets_an_explanation_for_bad_input(text):
 
 def test_form_has_every_field_with_the_right_default():
     fields = {f["key"]: f for g in json.loads((ROOT / "web/fields.json").read_text()) for f in g["fields"]}
-    assert set(fields) == set(spec.REQUIRED) | set(spec.REQUIRED_TEXT) | set(spec.OPTIONAL) | set(spec.NO_DEFAULT) | {"tail.airfoil", "power.prop_make"}
+    assert set(fields) == set(spec.REQUIRED) | set(spec.REQUIRED_TEXT) | set(spec.OPTIONAL) | set(spec.NO_DEFAULT) | {"tail.airfoil", "wing.position", "power.prop_make"}
+    assert fields["wing.position"]["options"] == list(spec.POSITIONS)
     for k, (_, _, default) in spec.OPTIONAL.items():
         assert fields[k]["default"] == default
     for k, default in rules.DEFAULTS.items():

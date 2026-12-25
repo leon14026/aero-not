@@ -87,7 +87,8 @@ function buildForm(groups) {
     const box = make("details", { open: !g.closed }, make("summary", { textContent: g.title }));
     for (const f of g.fields) {
       const id = "f-" + f.key.replace(".", "-");
-      const input = make("input", { id, type: f.text ? "text" : "number", step: "any", placeholder: f.default ?? "" });
+      const input = f.options ? make("select", { id }, make("option", { value: "", textContent: "not given" }), ...f.options.map((o) => make("option", { value: o, textContent: o })))
+        : make("input", { id, type: f.text ? "text" : "number", step: "any", placeholder: f.default ?? "" });
       const guess = make("button", { type: "button", className: "guess", textContent: "?", title: "Mark as a guess" });
       guess.setAttribute("aria-label", `${f.label} is a guess`);
       guess.setAttribute("aria-pressed", "false");

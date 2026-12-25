@@ -103,6 +103,11 @@ def surface_slope(ar):
     return float(lift[1] - lift[0]) / 4
 
 
+def tunnel(height):
+    """Extra dihedral effect per degree of slip for NACA TN 2504's straight-wing model: aspect ratio 4, 36 in span, 6 in body."""
+    return -math.radians(sideways.body_dihedral(4, height * 6, 6, 36))
+
+
 def report(aircraft, naca, sides):
     flights = [(r["aircraft"], flown(r)) for r in naca["rows"]]
     miss = [f[5] - f[0] for _, f in flights]
@@ -153,7 +158,16 @@ def report(aircraft, naca, sides):
             "solver says. So Aeronaut errs on the careful side here. The Ultra Stick 25e is modelled as a smaller Ultra Stick 120, so its row is rough. How the weight is "
             "spread sideways is always estimated, never asked for.", "",
             "An older small-drone study (Foster, Brigham Young University, 2004) could not predict spirals well either. Ours come out near zero, as published, "
-            "but the range is wide."]
+            "but the range is wide.", "",
+            "All three aircraft have high wings. Without that, the best guesses for the spiral were 0.8, -1.4 and -1.6.", "",
+            "### Where the wing sits on the body", "",
+            "| Test | Effective dihedral, measured | Formula |", "|---|---|---|",
+            *[f"| NACA tunnel model, {name} wing | about {seen:+d} degrees | {tunnel(height) / 0.0002:+.1f} to {tunnel(height) / 0.00016:+.1f} |"
+              for name, height, seen in (("high", 1 / 3, 5), ("low", -1 / 3, -4))], "",
+            "The formula also says that twice the body means four times the effect. NACA Report 1224 found about 2 degrees growing to 8 when the body doubled. "
+            "On whole aircraft it does less well: right for the Cessna, about five times too strong for the low-wing Navion, and lost in the solver's own error on the slim "
+            "Ultra Sticks. So the range goes down to none of it. In flight, the Ultra Stick 25e rolled about three times harder with yaw than we say, "
+            "which our range does not cover."]
     out += ["", "## Why the Ultra Stick is less stable than we say", "",
             "We do not know yet. Two explanations were tested, and neither holds:", "",
             "- **Small tails losing lift at low speed.** They do not: see the table of small surfaces above.",
@@ -179,6 +193,8 @@ def report(aircraft, naca, sides):
             "(https://m-selig.web.engr.illinois.edu/pubs/AnandaSukumarSelig-2015-AeroSciTech-LowReWings.pdf), 2015. Read off figure 18.",
             "- Airfoil moments: M. Selig and colleagues, [UIUC Low-Speed Airfoil Tests, volume 3](https://m-selig.ae.illinois.edu/uiuc_lsat.html). The data files have their own "
             "licence and are not stored here.",
+            "- Wing height: [NACA TN 2504](https://apps.dtic.mil/sti/tr/pdf/ADA380548.pdf), 1951, and [NACA Report 1224](https://ntrs.nasa.gov/api/citations/19930091107/downloads/19930091107.pdf), 1955. "
+            "Formula from the USAF DATCOM, as given by Roskam.",
             "- Sideways motions: NASA/CR-2020-220564, [*Defining Handling Qualities of Unmanned Aerial Systems*](https://ntrs.nasa.gov/citations/20200002019), appendix E; "
             "A. Dorobantu and colleagues, *System Identification for Small, Low-Cost, Fixed-Wing Unmanned Aircraft*, equation 26 and table 5.",
             "- Cessna 172: [published stability values](https://de3mirror.flightgear.org/fgdata/fgdata_2020_3/Aircraft-uiuc/models/cessna172/linear.html)", ""]
