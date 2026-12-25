@@ -63,6 +63,9 @@ def runtime():
     (out / "complete").touch()
     return out
 
+sys.path.insert(0, str(ROOT))
+from aeronot import referee, spec  # noqa: E402
+
 
 def main():
     shutil.rmtree(DIST, ignore_errors=True)
@@ -78,7 +81,8 @@ def main():
         "packages": PACKAGES,
         "wheels": sorted(p.name for p in (DIST / "wheels").iterdir()),
         "engine": sorted(p.name for p in (DIST / "engine").iterdir()),
-        "examples": [{"file": p.name, "name": json.loads(p.read_text())["name"]}
+        "examples": [{"file": p.name, "name": json.loads(p.read_text())["name"],
+                      "label": referee.check(spec.load(p))["words"]}
                      for p in sorted((ROOT / "examples").glob("*.json"))]}, indent=1))
     size = sum(p.stat().st_size for p in DIST.rglob("*") if p.is_file())
     print(f"Built dist/ ({size / 1e6:.0f} MB). Try it: python -m http.server -d dist 8000")

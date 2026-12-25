@@ -700,18 +700,33 @@ const [z, y] = at(0, 0), [z1, y1] = at(0.001, 0), [, y2] = at(0, 0.001); console
     assert 0.65 < (lift - damp) / (2 * speed) / move["damping"][1] <= 1.02
 
 
-def test_the_hoop_course_can_be_flown():
-    pilot = """const s = f.launch(m), hoops = f.course(m); let k = 0;
-while (s.state === "flying" && s.time < 120 && k < hoops.length) {
-  const o = hoops[k], a = f.angles(s.q), way = Math.atan2(o.at[1] - s.at[1], o.at[0] - s.at[0]) - a.yaw, turn = Math.atan2(Math.sin(way), Math.cos(way));
-  const up = s.at[2] - o.at[2], from = [...s.at], want = f.clamp(up * 0.03, -0.25, 0.25);
-  f.fly(m, s, { pitch: f.clamp((want - a.pitch) * 1.2 - s.w[1] * 0.15 + Math.abs(a.roll) * 0.15, -0.5, 0.5), roll: f.levelWings(m, s, f.clamp(turn * 1.6, -1, 1)),
-    yaw: 0, throttle: f.clamp(m.throttle + 0.15 + up * 0.03, 0, 1) }, still, 1 / 60);
-  if (f.passed(o, from, s.at) > 0) k++;
-}
-console.log(JSON.stringify([k, hoops.length]));"""
-    done, hoops = game(TRAINER, pilot)
-    assert done == hoops
+def circuits(name, wind, flights=6):
+    pilot = json.dumps((ROOT / "tests/pilot.mjs").as_uri())
+    return game(example(name), f"""const {{ circuit }} = await import({pilot});
+console.log(JSON.stringify(Array.from({{ length: {flights} }}, (_, i) => circuit(f, m, "{wind}", i + 1))));""")
+
+
+@pytest.mark.parametrize("name", ["trainer", "two_kilo_drone", "nose_heavy"])
+def test_good_and_sluggish_designs_take_off_fly_the_circuit_and_land(name):
+    calm = circuits(name, "calm", 1)[0]
+    assert calm["home"] and calm["hits"] >= 7, calm
+    windy = circuits(name, "breeze")
+    assert sum(r["state"] == "landed" for r in windy) >= 5, windy
+
+
+@pytest.mark.parametrize("name", ["tail_heavy", "tiny_fin"])
+def test_catastrophic_designs_do_not_get_home(name):
+    assert not any(r["state"] == "landed" for r in circuits(name, "breeze"))
+
+
+def test_it_stands_still_on_its_wheels_and_leaves_the_ground_only_with_enough_lift():
+    script = """const s = f.park(m); f.fly(m, s, { ...hold, throttle: 0 }, still, 3); const rest = [s.at[0] - 4 - s.gear.ends, s.at[2] + s.gear.tall];
+let off = 0; for (let i = 0; i < 1200 && s.state === "flying" && !off; i++) { f.fly(m, s, { ...hold, throttle: 1, pitch: s.speed > s.gear.lift ? 0.3 : 0 }, still, 1 / 60); if (-s.at[2] > s.gear.tall + 0.3) off = s.speed; }
+console.log(JSON.stringify({ rest, off, stall: m.stall_speed, why: s.why || "" }));"""
+    good = game(TRAINER, script)
+    assert max(map(abs, good["rest"])) < 0.03 and good["off"] > good["stall"]
+    weak = game(TRAINER | {"thrust_n": 0.4}, script.replace("i < 1200", "i < 30000"))
+    assert weak["off"] == 0
 
 
 def test_the_game_says_what_it_made_up():
@@ -736,3 +751,32 @@ def test_flying_past_a_hoop_counts_as_a_miss():
     script = """const o = { at: [100, 0, -30], way: 0, size: 6 }, go = (y, a, b) => f.passed(o, [a, y, -30], [b, y, -30]);
 console.log(JSON.stringify([go(0, 99, 101), go(5.9, 99, 101), go(6.1, 99, 101), go(0, 90, 95), go(0, 101, 99)]));"""
     assert game(TRAINER, script) == [1, 1, -1, 0, 0]
+
+
+EXAMPLE_LABELS = {"trainer": PASS, "two_kilo_drone": DYNAMIC, "nose_heavy": SLUGGISH, "small_fin": DYNAMIC, "heavy_ends": DYNAMIC,
+                  "tail_heavy": CATASTROPHIC, "tiny_fin": CATASTROPHIC}
+
+
+def test_every_example_has_the_label_it_is_there_to_show():
+    assert set(EXAMPLE_LABELS) == {p.stem for p in (ROOT / "examples").glob("*.json")}
+    for name, label in EXAMPLE_LABELS.items():
+        r = referee.check(spec.parse(example(name)))
+        assert r["verdict"] == label and r["certain"] == (name != "two_kilo_drone"), name
+
+
+def test_each_fault_feels_the_way_the_game_says():
+    """The "What to expect" lines, measured: one second of nose-up key, then a half-second gust from the side."""
+    script = """const key = { ...hold }, s = f.launch(m, 300), nose = () => f.angles(s.q).pitch * 57.3, base = nose();
+for (let i = 0; i < 60; i++) { key.pitch = Math.min(0.3, key.pitch + 1 / 60); f.fly(m, s, key, still, 1 / 60); }
+const pull = nose() - base; let after = 0; key.pitch = 0; for (let i = 0; i < 120; i++) { f.fly(m, s, key, still, 1 / 60); after = Math.max(after, nose() - base - pull); }
+const g = f.launch(m, 300); let swing = 0; for (let i = 0; i < 240; i++) { f.fly(m, g, { ...hold, roll: f.levelWings(m, g, 0) }, i < 30 ? [0, 4, 0] : still, 1 / 60); if (i > 40) swing = Math.max(swing, Math.abs(g.slip) * 57.3); }
+console.log(JSON.stringify({ pull, after, swing }));"""
+    good = game(TRAINER, script)
+    assert game(example("nose_heavy"), script)["pull"] < 0.8 * good["pull"]
+    assert game(example("heavy_ends"), script)["after"] > good["after"] + 4
+    assert game(example("small_fin"), script)["swing"] > 2 * good["swing"]
+    assert game(example("tiny_fin"), script)["swing"] > 40
+    assert game(example("tail_heavy"), script)["after"] > 20
+    for name in ("nose_heavy", "heavy_ends", "small_fin", "tiny_fin", "tail_heavy"):
+        assert json.loads(api.handle("fly", json.dumps(example(name))))["feel"], name
+    assert not json.loads(api.handle("fly", json.dumps(TRAINER)))["feel"]

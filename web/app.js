@@ -401,7 +401,7 @@ addEventListener("hashchange", fromLink);
 
 const [groups, manifest] = await Promise.all(["fields.json", "manifest.json"].map(async (u) => (await fetch(u)).json()));
 buildForm(groups);
-for (const x of manifest.examples) $("examples").append(make("option", { value: x.file, textContent: x.name }));
+for (const x of manifest.examples) $("examples").append(make("option", { value: x.file, textContent: `${x.name}: ${x.label}` }));
 if (!fromLink()) {
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(STORE)); } catch { /* none, or a private window */ }

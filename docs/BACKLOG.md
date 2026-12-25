@@ -68,7 +68,14 @@ Short sprints. Each one ends with something usable.
 - [x] Turning forces checked against a Cessna 172
 - [x] Test flights with real key presses (0.8.1): gentler nose keys, bigger hoops, and a missed hoop says so and moves you on
 - [ ] Owner: play it on a laptop and a phone, and say what feels wrong
-- [ ] Take-off from a runway, sound, game controllers
+- [ ] Sound, game controllers
+
+## Sprint 12: runway and faulty examples (0.9, this version)
+
+- [x] Wheels, take-off, a circuit that comes back to the runway, landing and braking
+- [x] Four more examples, each the trainer with one thing wrong: Sluggish, two kinds of Dynamic, and Catastrophic sideways
+- [x] Labels in the Examples list, and a "What to expect" line in the game, each one measured by a test
+- [ ] Wheel positions as design fields, if a real design needs them
 
 ## Next: the ranges still marked ASSUMED
 

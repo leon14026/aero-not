@@ -18,6 +18,21 @@ RUDDER_SHARE = 0.45     # a full rudder turns the nose as hard as this share of 
 ROLL_GYRATION = 0.13    # radius of gyration / span, about the roll axis
 
 
+# What a failed check should feel like in the game. Each was measured in the game itself (tests/test_aeronot.py).
+FEEL = {
+    ("stability", "SLUGGISH"): "The nose is reluctant: the same pull lifts it less, and it drops back at once.",
+    ("stability", "DYNAMIC"): "The nose answers fast and drifts. Use short taps.",
+    ("stability", "CATASTROPHIC"): "Once the nose moves it keeps going. You have to catch it every time.",
+    ("nose_speed", "DYNAMIC"): "The nose is slow to start and slow to stop: let go early, because it keeps swinging.",
+    ("straighten", "DYNAMIC"): "The tail wags: after a gust or a turn it swings sideways well past straight before it settles.",
+    ("straighten", "CATASTROPHIC"): "Nothing holds it straight. One turn or gust can swing it sideways for good.",
+}
+
+
+def feel(result):
+    return " ".join(FEEL[k] for c in result["checks"] if c["certain"] and (k := (c["key"], c["verdict"])) in FEEL)
+
+
 def derivatives(d, alpha, trim):
     """Change of each coefficient with each motion. Angles in radians, rates in the usual size-free form."""
     v, small = 10.0, 0.2
@@ -37,7 +52,7 @@ def derivatives(d, alpha, trim):
 
 def model(d, n):
     guesses = ["how strong the controls are", "how the weight is spread sideways", "thrust at different speeds",
-               "how it behaves after the stall"]
+               "how it behaves after the stall", "the wheels"]
     s, c, b = n["wing_area_m2"], n["mean_chord_m"], d["wing.span_m"]
     base, up, tail = (physics.lattice(d, a, t) for a, t in ((0, 0), (4, 0), (0, 4)))
     per_angle, per_tail = (up - base) / 4, (tail - base) / 4  # per degree: lift, pitching moment
