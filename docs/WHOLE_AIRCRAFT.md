@@ -88,18 +88,18 @@ No range is used for this one. The body and gaps cost the full-size aircraft abo
 
 | Motion | Aircraft | Published | Aeronaut's best guess | Aeronaut's range |
 |---|---|---|---|---|
-| Weaving: damping | Cessna 172 | 0.20 | 0.16 | 0.12 to 0.95 |
+| Weaving: damping | Cessna 172 | 0.20 | 0.16 | 0.12 to 0.94 |
 | Weaving: damping | Ultra Stick 120 | 0.29 | 0.10 | 0.06 to 0.40 |
-| Weaving: damping | Ultra Stick 25e | 0.33 to 0.36 | 0.12 | 0.08 to 0.48 |
+| Weaving: damping | Ultra Stick 25e | 0.33 to 0.36 | 0.12 | 0.08 to 0.47 |
 | Weaving: speed, rad/s | Cessna 172 | 3.4 | 2.8 | 0.7 to 3.9 |
 | Weaving: speed, rad/s | Ultra Stick 120 | 4.0 to 5.4 | 4.6 | 2.8 to 5.8 |
-| Weaving: speed, rad/s | Ultra Stick 25e | 4.9 to 5.0 | 6.4 | 3.7 to 8.2 |
-| Growth of a small bank, % per second | Cessna 172 | -1.1 | 0.8 | -2.9 to 1.9 |
-| Growth of a small bank, % per second | Ultra Stick 120 | -3.0 | -1.4 | -11.6 to 1.4 |
-| Growth of a small bank, % per second | Ultra Stick 25e | -3.1 to -2.0 | -1.6 | -13.6 to 1.7 |
-| Roll: time constant, s | Cessna 172 | 0.080 to 0.081 | 0.138 | 0.081 to 0.247 |
-| Roll: time constant, s | Ultra Stick 120 | 0.082 to 0.109 | 0.059 | 0.035 to 0.104 |
-| Roll: time constant, s | Ultra Stick 25e | 0.079 to 0.080 | 0.045 | 0.026 to 0.079 |
+| Weaving: speed, rad/s | Ultra Stick 25e | 4.9 to 5.0 | 6.4 | 3.8 to 8.2 |
+| Growth of a small bank, % per second | Cessna 172 | -1.1 | 0.8 | -2.6 to 1.4 |
+| Growth of a small bank, % per second | Ultra Stick 120 | -3.0 | -1.4 | -10.8 to 0.2 |
+| Growth of a small bank, % per second | Ultra Stick 25e | -3.1 to -2.0 | -1.6 | -12.5 to 0.3 |
+| Roll: time constant, s | Cessna 172 | 0.080 to 0.081 | 0.138 | 0.081 to 0.244 |
+| Roll: time constant, s | Ultra Stick 120 | 0.082 to 0.109 | 0.059 | 0.035 to 0.103 |
+| Roll: time constant, s | Ultra Stick 25e | 0.079 to 0.080 | 0.045 | 0.026 to 0.078 |
 
 - **Cessna 172:** full-size, published values.
 - **Ultra Stick 120:** 1.9 m drone, NASA's simulation built on wind tunnel tests.

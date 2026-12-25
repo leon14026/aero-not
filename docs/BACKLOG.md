@@ -132,6 +132,7 @@ Short sprints. Each one ends with something usable.
 - [x] Checks for weaving (Dutch roll) and for a bank that grows by itself, with lines from the US military standard. A fin that is too large is now flagged
 - [x] Compared with a Cessna 172, NASA's Ultra Stick 120 and an Ultra Stick 25e in flight
 - [x] An example with a big fin and a flat wing
+- [x] Where the wing sits is one unknown with two effects, so they now change together. On 275 random designs with every check on, Pass goes from 36 without the two new checks to 26 with them. Before this correction it fell to 5
 - [ ] Ask where the wing sits on the body: a high wing changes roll from slip a lot, and it would narrow the spiral range
 - [ ] Yaw damping of small drones, which is two to three times the solver's
 

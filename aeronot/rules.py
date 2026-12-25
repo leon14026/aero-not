@@ -103,9 +103,11 @@ FIN_LIFT = (0.88, 1.15, 1.30)
 
 
 # Sideways motions: how far real aircraft are from the solver (docs/WHOLE_AIRCRAFT.md, "Sideways motions").
-DIHEDRAL_EFFECT = (-0.055, 0.0, 0.02)  # added to roll from slip. The Cessna's high wing adds -0.054; low end of wings OURS
+# Where the wing sits, high, middle or low: (added to roll from slip, added to roll from yaw). We do not ask, and the solver puts the
+# balance point at the height of the wing. One cause, so the two change together. High: Cessna 172, -0.054 and +0.024.
+# Low: roll from slip from the Navion, +0.018 at its lowest angle. Its roll from yaw is OURS.
+WING_PLACE = ((-0.055, 0.025), (0.0, 0.0), (0.02, -0.01))
 YAW_DAMPING = (0.85, 1.0, 2.8)     # times the solver's. Cessna 172 1.05, Ultra Stick 25e in flight 2.8
-ROLL_FROM_YAW = (0.85, 1.0, 1.35)  # times the solver's. Cessna 172 1.34
 YAW_FROM_ROLL = (0.0, 0.0, 0.09)   # added. Ultra Stick 25e in flight +0.09
 ROLL_GYRATION = (0.10, 0.13, 0.17)  # roll radius of gyration / span. Cessna 172 0.10, Ultra Stick 120 0.14 to 0.17, 25e 0.17
 

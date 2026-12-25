@@ -84,13 +84,13 @@ def study(d, n, straighten):
         pitch = [mass * (x * d["length_m"] / 2) ** 2 for x in rules.GYRATION]
     roll = [mass * (x * span) ** 2 for x in rules.ROLL_GYRATION]
     # Best guess first, then each uncertain thing on its own at its low and high end.
-    unsure = (turn, rules.DIHEDRAL_EFFECT, rules.YAW_DAMPING, rules.ROLL_FROM_YAW, rules.YAW_FROM_ROLL, roll, pitch)
+    unsure = (turn, rules.WING_PLACE, rules.YAW_DAMPING, rules.YAW_FROM_ROLL, roll, pitch)
     best = [x[1] for x in unsure]
     alone = [best[:i] + [x[end]] + best[i + 1:] for i, x in enumerate(unsure) for end in (0, 2)]
     cases = [best, *alone, *itertools.product(*((x[0], x[2]) for x in unsure))]  # then all of them together, every combination
-    t, dihedral, damp, bank, cross, ix, iy = np.array(cases).T
-    a = equations({**{key: np.full(len(t), k[key]) for key in ("CY_beta", "CY_p", "CY_r", "Cl_p")}, "Cl_beta": k["Cl_beta"] + dihedral, "Cn_beta": t,
-                   "Cl_r": k["Cl_r"] * bank, "Cn_r": k["Cn_r"] * damp, "Cn_p": k["Cn_p"] + cross},
+    t, place, damp, cross, ix, iy = (np.array(x) for x in zip(*cases))
+    a = equations({**{key: np.full(len(t), k[key]) for key in ("CY_beta", "CY_p", "CY_r", "Cl_p")}, "Cl_beta": k["Cl_beta"] + place[:, 0], "Cn_beta": t,
+                   "Cl_r": k["Cl_r"] + place[:, 1], "Cn_r": k["Cn_r"] * damp, "Cn_p": k["Cn_p"] + cross},
                   mass, d["cruise_speed_ms"], n["air_density_kg_m3"], n["wing_area_m2"], span, ix, ix + iy)
     speed, damping, growth, settle = np.array([read(x) for x in a]).T
 

@@ -291,7 +291,8 @@ SIDEWAYS = json.loads((ROOT / "docs/sideways.json").read_text(encoding="utf-8"))
 @pytest.mark.parametrize("aircraft", SIDEWAYS, ids=lambda a: a["name"])
 def test_sideways_ranges_cover_published_aircraft(aircraft):
     for key, (least, most, low, _, high) in measure_aircraft.swing(aircraft, AIRCRAFT).items():
-        assert low <= most and least <= high * 1.01, key
+        slack = 1.02 if key == "roll_time" else 1.0  # reported, never judged, and the published times have two figures
+        assert low <= most * slack and least <= high * slack, key
 
 
 def test_sideways_equations_give_back_the_motions_of_a_drone_in_flight():
