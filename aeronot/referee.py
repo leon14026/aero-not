@@ -9,7 +9,7 @@ from . import __version__, physics, rules
 from .rules import CANT, CATASTROPHIC, DYNAMIC, PASS, SLUGGISH
 
 NOT_CHECKED = [
-    "structural strength and flutter", "sideways stability and vertical tail size",
+    "structural strength and flutter", "rolling, weaving and slow spiral turns",
     "behaviour after the stall", "propeller wash and fuselage lift",
     "control surface size", "take-off, landing gear and battery life",
 ]
@@ -119,6 +119,11 @@ def check(d):
         add("nose_damping", "How well the bobbing dies out (damping)", "", *move["damping"],
             note="" if move["speed"][1] > 0 else "The nose does not come back by itself, so there is no bobbing to measure.")
 
+    yaw = physics.straighten(d, n)
+    if yaw:
+        note = "" if d["fin.height_m"] else "There is no fin, so nothing turns the nose back."
+        add("straighten", "How strongly it straightens after a sideways push", "% of target", *yaw, note=note)
+
     reasons = envelope(d, n)
     if reasons:
         for c in checks:
@@ -129,8 +134,8 @@ def check(d):
     result = {"name": d["name"], "verdict": verdict, "certain": certain, "words": words(verdict, certain),
               "meaning": MEANING[verdict] if certain else POSSIBLY[verdict], "checks": checks, "outside_model": reasons, "numbers": n,
               "assumed": d["assumed"], "defaults": d["defaults"],
-              "drag_known": d["extra_drag_area_m2"] is not None, "not_checked": NOT_CHECKED if move else [
-                  "how the nose moves after a bump (give the aircraft's length to check it)"] + NOT_CHECKED,
+              "drag_known": d["extra_drag_area_m2"] is not None, "not_checked": ([] if yaw else ["whether it straightens after a sideways push (give the fin's size, the body's depth and the length to check it)"])
+              + ([] if move else ["how the nose moves after a bump (give the aircraft's length to check it)"]) + NOT_CHECKED,
               # A plane that is not stable drifts off afterwards, so a neat settling curve would mislead.
               "motion": {"settle_s": move["settle_s"], "curve": move["curve"]} if move and sm > 0 else None,
               "versions": {"aeronot": __version__, **{p: version(p) for p in ("aerosandbox", "neuralfoil", "numpy")}}}

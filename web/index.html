@@ -32,10 +32,16 @@
   </form>
   <div class="right">
     <section class="view" aria-label="Aircraft drawing">
-      <canvas id="canvas" tabindex="0" role="img" aria-label="Drawing of the wing and tail. Use the arrow keys to turn it."></canvas>
+      <div class="tools">
+      <div class="views loads" role="group" aria-label="Colour the aircraft by air load">
+        <button data-load="plain" aria-pressed="false">Plain</button><button data-load="cruise" aria-pressed="true">Cruise load</button><button data-load="sideways" aria-pressed="false">Sideways push</button>
+      </div>
       <div class="views" role="group" aria-label="View">
         <button data-view="3d" aria-pressed="true">3D</button><button data-view="top" aria-pressed="false">Top</button><button data-view="front" aria-pressed="false">Front</button><button data-view="side" aria-pressed="false">Side</button>
       </div>
+      </div>
+      <canvas id="canvas" tabindex="0" role="img" aria-label="Drawing of the wing, tail and fin, coloured by air load. Use the arrow keys to turn it."></canvas>
+      <p id="loadKey" class="loadkey" hidden></p>
       <p class="legend"><span class="cg"></span>Balance point <span id="npKey" hidden><span class="np"></span>Neutral point: the balance point must stay ahead of it</span></p>
     </section>
     <section id="result" aria-live="polite" aria-busy="true">

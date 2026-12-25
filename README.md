@@ -63,8 +63,11 @@ python -m http.server -d dist 8000
 | Trim | Can the tail hold the aircraft level? |
 | Thrust (optional) | Is there enough thrust for cruise? |
 | Motion (optional, needs the length) | After a bump, does the nose come back quickly, and does it settle or keep bobbing? |
+| Sideways (optional, needs the fin) | After a sideways push, does the fin swing the nose back? |
 
-**Not checked:** structure, sideways stability, propeller wash, fuselage lift, control surface size, take-off, battery life. This is an early design aid, not a flight clearance.
+**The load picture** on the web page colours the aircraft by how hard the air pushes on each patch, in cruise or in a sideways push.
+
+**Not checked:** structure, rolling and weaving, propeller wash, fuselage lift, control surface size, take-off, battery life. This is an early design aid, not a flight clearance.
 
 ## How far to trust it
 

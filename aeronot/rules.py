@@ -32,6 +32,12 @@ NOSE_SPEED_PASS, NOSE_SPEED_MIN = 3.3, 1.5
 DAMPING_PASS = 0.3                 # every swinging motion should damp at least this well (NASA/CR-2020-220564)
 
 
+# How strongly the aircraft straightens after a sideways push: yaw stiffness (Cn-beta) as a % of Raymer's
+# target of 0.001 per degree for slow aircraft.
+YAW_TARGET_PER_DEG = 0.001
+YAW_PASS_PCT = 80.0                # OURS: about what was measured in flight on the Ultra Stick 25e drone (82)
+
+
 def scales(lim, max_stall_speed=None, span=1.0):
     """The labels along each check's scale, as (from, to, label)."""
     froude = (9.80665 / span) ** 0.5
@@ -52,6 +58,7 @@ def scales(lim, max_stall_speed=None, span=1.0):
                        (NOSE_SPEED_MIN * froude, NOSE_SPEED_PASS * froude, DYNAMIC),
                        (NOSE_SPEED_PASS * froude, INF, PASS)],
         "nose_damping": [(-INF, 0.0, CATASTROPHIC), (0.0, DAMPING_PASS, DYNAMIC), (DAMPING_PASS, INF, PASS)],
+        "straighten": [(-INF, 0.0, CATASTROPHIC), (0.0, YAW_PASS_PCT, DYNAMIC), (YAW_PASS_PCT, INF, PASS)],
     }
 
 
@@ -70,6 +77,10 @@ TRIM_BAND_DEG = 2.0                # ASSUMED
 # From published values: Cessna 172 0.31, Ultra Stick 25e 0.40 to 0.52, Ultra Stick 120 0.56.
 GYRATION = (0.30, 0.42, 0.56)
 PITCH_DAMPING = (0.5, 1.1)         # flight tests of the Ultra Stick 25e found about half the predicted damping
+
+# The body pushes the nose the wrong way in a sideslip (Raymer, equation 16.50: 1.3 x volume / (wing area x span)).
+BODY_FILL = (0.30, 0.42, 0.60)     # ASSUMED: body volume / (length x depth squared)
+FIN_LIFT = (0.80, 1.15)            # ASSUMED: rudder gap, body wake and sidewash
 
 
 def blend(band, reynolds):

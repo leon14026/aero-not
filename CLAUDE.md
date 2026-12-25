@@ -9,7 +9,7 @@ There are two jobs here. Work out which one the user wants.
 1. Install once per session: `pip install -r requirements.txt` (add `--break-system-packages` if pip asks for it, or use a virtual environment).
 2. Write what the user told you into `designs/<name>.json`, using `docs/SPEC.md`. Convert units and say so.
 3. Run `python -m aeronot check designs/<name>.json`. If it answers "Ask:", put those questions to the user together, in plain words.
-4. Ask for the length, nose to tail, if it is missing: it is optional, but it turns on the motion checks.
+4. Ask for the length, nose to tail, if it is missing: it is optional, but it turns on the motion checks. Do the same for the vertical tail (`fin.height_m`, `fin.chord_m`) and `body_depth_m`, which turn on the sideways check. Never call a design safe sideways if the fin was not given.
 5. If the user doesn't know a value, offer a sensible one and say why. Once they agree, use it and list the field under `"assumed"`.
 6. Explain the result: the label first, in plain words, then the check that decided it, then one or two changes worth trying.
 7. Run `python -m aeronot stress designs/<name>.json` when a design passes, or when they ask what could go wrong.

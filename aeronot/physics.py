@@ -14,6 +14,7 @@ from .spec import SpecError
 
 G = 9.80665
 SPANWISE, CHORDWISE = 8, 6         # vortex lattice panels per section
+SLIP_DEG = 5.0                     # the sideways push: air arriving from 5 degrees to one side
 ALPHAS = np.arange(-6.0, 20.01, 0.25)
 
 
@@ -25,7 +26,7 @@ def airfoil(name):
     return af
 
 
-def build(d, tail_trim=0.0):
+def build(d, tail_trim=0.0, with_fin=False):
     half = d["wing.span_m"] / 2
     tip_x = half * math.tan(math.radians(d["wing.sweep_deg"]))
     tip_z = half * math.tan(math.radians(d["wing.dihedral_deg"]))
@@ -38,27 +39,53 @@ def build(d, tail_trim=0.0):
     tail = asb.Wing(name="tail", symmetric=True, xsecs=[
         asb.WingXSec([d["tail.x_m"], y, d["tail.z_m"]], chord=d["tail.chord_m"], twist=twist, airfoil=ta)
         for y in (0, d["tail.span_m"] / 2)])
-    return asb.Airplane(name="design", xyz_ref=[d["cg_x_m"], 0, 0], wings=[wing, tail],
+    wings = [wing, tail]
+    if with_fin and d["fin.height_m"]:
+        wings.append(asb.Wing(name="fin", symmetric=False, xsecs=[
+            asb.WingXSec([d["fin.x_m"], 0, z], chord=d["fin.chord_m"], airfoil=asb.Airfoil("naca0010"))
+            for z in (0, d["fin.height_m"])]))
+    return asb.Airplane(name="design", xyz_ref=[d["cg_x_m"], 0, 0], wings=wings,
                         s_ref=wing.area(), c_ref=wing.mean_aerodynamic_chord(), b_ref=d["wing.span_m"])
 
 
 GEOMETRY = ("cg_x_m", "wing.span_m", "wing.root_chord_m", "wing.tip_chord_m", "wing.sweep_deg", "wing.dihedral_deg",
             "wing.incidence_deg", "wing.washout_deg", "wing.airfoil", "tail.span_m", "tail.chord_m", "tail.x_m",
-            "tail.z_m", "tail.incidence_deg", "tail.airfoil")
+            "tail.z_m", "tail.incidence_deg", "tail.airfoil", "fin.height_m", "fin.chord_m", "fin.x_m")
 
 
 def lattice(d, alpha, trim, pitch_rate=0.0):
     """Lift, pitching moment and induced drag coefficients. They depend on shape and angle only,
     not on mass, speed or altitude, so repeated shapes are remembered."""
-    return np.array(_lattice(tuple(d[k] for k in GEOMETRY), float(alpha), float(trim), float(pitch_rate)))
+    return np.array(_run(d, alpha, trim, pitch_rate)[0][:3])
+
+
+def _run(d, alpha, trim, pitch_rate=0.0, slip=0.0):
+    # Flying straight, the fin carries no load. Leaving it out keeps the pitch results separate from it.
+    shape = tuple(d[k] if slip or not k.startswith("fin.") else None for k in GEOMETRY)
+    return _lattice(shape, float(alpha), float(trim), float(pitch_rate), float(slip))
 
 
 @lru_cache(maxsize=128)
-def _lattice(shape, alpha, trim, pitch_rate):
-    r = asb.VortexLatticeMethod(
-        airplane=build(dict(zip(GEOMETRY, shape)), trim), op_point=asb.OperatingPoint(velocity=10.0, alpha=alpha, q=pitch_rate),
-        spanwise_resolution=SPANWISE, chordwise_resolution=CHORDWISE).run()
-    return float(r["CL"]), float(r["Cm"]), float(r["CD"])
+def _lattice(shape, alpha, trim, pitch_rate, slip):
+    vlm = asb.VortexLatticeMethod(
+        airplane=build(dict(zip(GEOMETRY, shape)), trim, with_fin=slip != 0),
+        op_point=asb.OperatingPoint(velocity=10.0, alpha=alpha, beta=slip, q=pitch_rate),
+        spanwise_resolution=SPANWISE, chordwise_resolution=CHORDWISE)
+    r = vlm.run()
+    return tuple(float(r[k]) for k in ("CL", "Cm", "CD", "Cn")), panel_loads(vlm)
+
+
+def panel_loads(vlm):
+    """How hard each panel pushes, as pressure difference / oncoming air pressure (positive: up, or to the
+    right for the fin). One table per half surface: rows from root to tip, columns from front to back."""
+    out = np.asarray(vlm.normal_directions)
+    out = out * np.where(np.abs(out[:, 2]) > 1e-6, np.sign(out[:, 2]), np.sign(out[:, 1]))[:, None]  # always up, or right
+    push = np.sum(vlm.forces_geometry * out, axis=1) / vlm.areas
+    push = push / float(vlm.op_point.dynamic_pressure())
+    halves = push.reshape(-1, SPANWISE, CHORDWISE)
+    where = np.asarray(vlm.vortex_centers).reshape(-1, SPANWISE, CHORDWISE, 3)
+    names = ("wing_right", "wing_left", "tail_right", "tail_left", "fin")
+    return {name: (tuple(map(tuple, h.tolist())), tuple(w[:, 0].tolist())) for name, h, w in zip(names, halves, where)}
 
 
 def short_period(z_alpha, m_alpha, m_q, m_alpha_dot):
@@ -128,6 +155,36 @@ def curve(stiffness, drag, settle, points=61):
             break
         out.append([t, y])
     return out
+
+
+def straighten(d, n):
+    """Yaw stiffness as % of the textbook target (low, best, high). None if the fin was not described."""
+    if d["fin.height_m"] is None:
+        return None
+    fin = _run(d, 0, 0, slip=SLIP_DEG)[0][3] / SLIP_DEG
+    body = [math.radians(1.3 * fill * d["length_m"] * d["body_depth_m"] ** 2 / (n["wing_area_m2"] * d["wing.span_m"]))
+            for fill in rules.BODY_FILL]
+    weak, strong = sorted(fin * f for f in rules.FIN_LIFT)
+    return tuple(x / rules.YAW_TARGET_PER_DEG * 100 for x in (weak - body[2], fin - body[1], strong - body[0]))
+
+
+def loads(d, n):
+    """Where the air pushes on each surface, for the coloured picture. None where the picture would mislead:
+    no steady flight, or a wing already past its stall."""
+    alpha, trim = n["alpha_cruise_deg"], n["tail_trim_deg"]
+    if abs(alpha) >= 25 or abs(trim) >= 25 or n["cl_cruise"] >= n["cl_max"]:
+        return None
+    edges = (1 - np.cos(np.linspace(0, np.pi, CHORDWISE + 1))) / 2
+
+    def picture(slip):
+        out = {}
+        for name, (push, where) in _run(d, alpha, trim, slip=slip)[1].items():
+            size = d["fin.height_m"] if name == "fin" else d[name.split("_")[0] + ".span_m"] / 2
+            out[name] = {"span": [abs(p[2 if name == "fin" else 1]) / size for p in where], "push": push}
+        return out
+
+    return {"chord": ((edges[1:] + edges[:-1]) / 2).tolist(), "slip_deg": SLIP_DEG, "cruise": picture(0.0),
+            "sideways": picture(SLIP_DEG) if d["fin.height_m"] is not None else None}
 
 
 def polar(name, re, alphas=ALPHAS):

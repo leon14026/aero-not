@@ -12,7 +12,8 @@ def handle(kind, text):
         d = spec.parse(json.loads(text))
         if kind == "check":
             r = referee.check(d)
-            return json.dumps({"ok": True, "result": r, "report": report.render(r)})
+            loads = None if r["outside_model"] else physics.loads(d, physics.analyse(d))
+            return json.dumps({"ok": True, "result": r, "report": report.render(r), "loads": referee.rounded(loads)})
         if kind == "stress":
             rows = referee.stress(d)
             return json.dumps({"ok": True, "report": report.render_stress(d["name"], rows),

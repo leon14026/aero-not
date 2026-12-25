@@ -18,7 +18,7 @@ Short sprints. Each one ends with something usable.
 - [x] Share a design as a link
 - [ ] Owner: try it on his own laptop and phone
 
-## Sprint 3: measured error ranges (0.3, this version)
+## Sprint 3: measured error ranges (0.3, done)
 
 - [x] Low-speed airfoil tunnel data: nine airfoils, Reynolds number 100,000 to 460,000
 - [x] Ranges for airfoil lift and drag that depend on Reynolds number
@@ -30,11 +30,17 @@ Short sprints. Each one ends with something usable.
 - [x] A published research aircraft added as a test
 - [x] Behaviour labels instead of pass or fail (0.4, `docs/LABELS.md`). A design that is too stable is now Sluggish, never Catastrophic
 
-## Sprint 5: how the nose moves (0.5, this version)
+## Sprint 5: how the nose moves (0.5, done)
 
 - [x] Speed and damping of the nose after a bump, with lines taken from pilots' comments on small drones
 - [x] A plot of the nose settling
 - [x] Checked against a flight-tested drone and a Cessna 172
+
+## Sprint 6: sideways push and load picture (0.6, this version)
+
+- [x] Fin (vertical tail) in the design file and the drawing
+- [x] Does it straighten after a sideways push? Checked against a Cessna 172
+- [x] Contour colours on the aircraft: cruise load and sideways push
 
 ## Next: the ranges still marked ASSUMED
 
@@ -45,6 +51,7 @@ Short sprints. Each one ends with something usable.
 ## Later
 
 - [ ] OpenVSP (NASA) as a second opinion: disagreement becomes Can't say
-- [ ] Sideways stability, vertical tail, and rolling or weaving motion
+- [ ] Rolling, weaving (Dutch roll) and slow spiral turns, including a fin that is too large
+- [ ] Colour the wing by how close each part is to stalling
 - [ ] Propeller and battery: flight time
 - [ ] Design search: find a better wing for a mission
