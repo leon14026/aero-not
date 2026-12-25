@@ -136,6 +136,14 @@ Short sprints. Each one ends with something usable.
 - [ ] Ask where the wing sits on the body: a high wing changes roll from slip a lot, and it would narrow the spiral range
 - [ ] Yaw damping of small drones, which is two to three times the solver's
 
+## The game on a phone
+
+- [x] Held sideways, the Fly button is on the screen and the header gets out of the way while flying
+- [x] A stick that jumps to the right thumb, a wide throttle, pause and start again
+- [x] A slow phone gets a less sharp picture instead of a slower one
+- [x] The page test flies a take-off with two thumbs at once
+- [ ] Owner: try it on a real phone, since all of this was tested in a desktop browser acting as one
+
 ## Next: make the ranges narrower again, with evidence
 
 - [ ] Why the Ultra Stick 120 is less stable than the formulas say: tunnel mount, slowed air behind the body, or the assumed balance point
