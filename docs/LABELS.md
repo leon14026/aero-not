@@ -29,7 +29,9 @@ The design gets its most serious label: Catastrophic, then Can't say, Dynamic, S
 
 A design can set its own Pass limits in its `requirements` block. If it sets a highest stall speed, going over it is Dynamic.
 
-**Static margin** is how far the balance point sits ahead of the neutral point, the place where the aircraft stops correcting itself. The solver works it out from the wing and tail, and the referee then takes off 7.5 points for the body and propeller, give or take 7.5. That comes from three aircraft that were measured ([WHOLE_AIRCRAFT.md](WHOLE_AIRCRAFT.md)). So a design needs a margin of at least 12.5 here to pass for certain.
+**Static margin** is how far the balance point sits ahead of the neutral point, the place where the aircraft stops correcting itself. The solver works it out from the wing and tail, and the referee then takes off what the body and the propeller cost, using the formulas of NACA Report 711. The range is 7.5 points down and 3.5 up from there. It covers the twelve aircraft we compared, nine of them measured in flight ([WHOLE_AIRCRAFT.md](WHOLE_AIRCRAFT.md)). So with everything filled in, a best guess of 12.5 to 26.5 passes for certain. Without the propeller or the body's size the range is wider, and the report says which one is missing.
+
+The propeller is taken to be at the nose unless you say where it is. A propeller behind the balance point may help, but the report did not test that, so no credit is given for it.
 
 ## What the literature says
 
@@ -60,7 +62,7 @@ How well it matches real aircraft:
 | Aircraft | Published | Ours |
 |---|---|---|
 | Ultra Stick 25e drone, using its flight-measured derivatives | 16.3 rad/s, damping 0.83 | 16.3 rad/s, damping 0.83 |
-| Cessna 172, from its shape alone | 6.0 rad/s, damping 0.69 | 6.6 rad/s (range 4.8 to 8.0), damping 0.78 |
+| Cessna 172, from its shape and propeller | 6.0 rad/s, damping 0.69 | 6.2 rad/s (range 4.3 to 7.1), damping 0.83 |
 
 The first row checks the formula. The second checks the whole calculation, on one aircraft.
 
@@ -124,5 +126,6 @@ The 80% line for straightening. The upper static margin line of 30, the 3 m/s gu
 - *Defining Handling Qualities of Unmanned Aerial Systems*, [NASA/CR-2020-220564](https://ntrs.nasa.gov/api/citations/20200002019/downloads/20200002019.pdf): damping, scaling, and Cessna 172 and Ultra Stick values
 - D. Raymer, *Aircraft Design: A Conceptual Approach*: yaw target (tabulated in [IIT Madras notes](https://archive.nptel.ac.in/content/storage2/courses/101106035/lec48.pdf)) and body effect, equation 16.50
 - Cessna 172 [fin sizes](http://www.temporal.com.au/c172.pdf) and [stability values](https://de3mirror.flightgear.org/fgdata/fgdata_2020_3/Aircraft-uiuc/models/cessna172/linear.html)
+- R. Gilruth and M. White, *Analysis and Prediction of Longitudinal Stability of Airplanes*, [NACA Report 711](https://ntrs.nasa.gov/citations/19930091789), 1941: what the body and propeller cost
 - NASA TN D-5857, the Navion in a full-scale tunnel, and the Ultra Stick 120: see [WHOLE_AIRCRAFT.md](WHOLE_AIRCRAFT.md)
 - A. Dorobantu and colleagues, *System Identification for Small, Low-Cost, Fixed-Wing Unmanned Aircraft*, University of Minnesota: Ultra Stick 25e flight data

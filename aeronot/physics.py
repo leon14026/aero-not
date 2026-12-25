@@ -129,7 +129,7 @@ def motion(d, n):
     known = rules.INERTIA_PARTS if d.get("inertia_from_parts") else rules.INERTIA_KNOWN
     spreads = known if d["pitch_inertia_kg_m2"] is not None else ((low / best) ** 2, 1.0, (high / best) ** 2)
     sm = n["static_margin_pct"]
-    corners = [solve(margin, spread, damping) for margin in (sm - rules.SM_BAND_PTS, sm, sm + rules.SM_BAND_PTS)
+    corners = [solve(margin, spread, damping) for margin in (n["static_margin_low_pct"], sm, n["static_margin_high_pct"])
                for spread in spreads for damping in (rules.PITCH_DAMPING[0], 1.0, rules.PITCH_DAMPING[1])]
     stiffness, drag = solve(sm, 1.0, 1.0)
 
@@ -213,6 +213,36 @@ def profile_cd(name, re, cl):
     return float(np.interp(cl, cls[bottom:top + 1], cds[bottom:top + 1]))
 
 
+def stability_losses(d, s, c, lift_slope):
+    """Static margin lost to the body and the propeller, in % of chord: NACA Report 711, equation 1 with its propeller term.
+    body and prop are None where the design does not give enough to work them out, and a wider range is used."""
+    out = {"body": None, "prop": None, "per_m": 0.0}
+    per_volume = 100 / (s * c * lift_slope)
+    nose = None
+    if d["length_m"] is not None:
+        nose = max(d["tail.x_m"] + d["tail.chord_m"], (d["fin.x_m"] or 0) + (d["fin.chord_m"] or 0)) - d["length_m"]
+    width = d["body_width_m"] or d["body_depth_m"]
+    if nose is not None and width:
+        place = 100 * (d["wing.root_chord_m"] / 4 - nose) / d["length_m"]
+        out["body"] = float(np.interp(place, *rules.BODY_FACTOR)) * width ** 2 * d["length_m"] * per_volume
+    size, spot = d["power.prop_diameter_in"], d["power.prop_x_m"]
+    if spot is None:
+        spot = nose
+    if size is not None and spot is not None:
+        pull = rules.PROP_FACTOR * (d["power.motors"] or 1) * (size * 0.0254) ** 2 * per_volume
+        # Behind the balance point it would help, but the report did not test that, so it is not counted.
+        out["prop"], out["per_m"] = max(pull * (d["cg_x_m"] - spot), 0.0), pull if spot < d["cg_x_m"] else 0.0
+    if out["body"] is None:
+        least, best, most = rules.LOSS_UNKNOWN_PTS
+        known = out["prop"] or 0.0
+        return out | {"least": least, "best": max(best, known), "most": max(most, known - rules.SM_LOW_PTS)}
+    prop = (out["prop"],) * 3 if out["prop"] is not None else rules.PROP_UNKNOWN_PTS
+    most = out["body"] + prop[2] - rules.SM_LOW_PTS
+    if out["prop"] is None:  # not knowing it should not add up to more than anything measured
+        most = min(most, max(rules.LOSS_UNKNOWN_PTS[2], out["body"] - rules.SM_LOW_PTS))
+    return out | {"least": max(out["body"] + prop[0] - rules.SM_HIGH_PTS, 0.0), "best": out["body"] + prop[1], "most": most}
+
+
 def analyse(d):
     """Best-guess numbers for one design in level flight."""
     atmo = asb.Atmosphere(altitude=d["altitude_m"])
@@ -230,7 +260,9 @@ def analyse(d):
     alpha, trim = np.linalg.solve([[da[0], dt[0]], [da[1], dt[1]]], [cl_need - base[0], -base[1]])
     usable = abs(alpha) < 25 and abs(trim) < 25
     cd_induced = lattice(d, alpha, trim)[2] if usable else float("nan")
-    sm = -da[1] / da[0] * 100 + rules.SM_SHIFT_PTS  # the solver has no body and no propeller
+    solver_sm = -da[1] / da[0] * 100
+    losses = stability_losses(d, s, c, math.degrees(da[0]))
+    sm, sm_low, sm_high = (solver_sm - losses[k] for k in ("best", "most", "least"))
 
     # Stall speed. It depends on Reynolds number, which depends on speed, so iterate.
     # Each pass cuts the error by about ten, so four is plenty.
@@ -257,7 +289,10 @@ def analyse(d):
         "cl_cruise": cl_need, "cl_max": clmax, "lift_slope_per_deg": da[0],
         "gust_factor": gust_factor,
         "alpha_cruise_deg": float(alpha), "tail_trim_deg": float(trim),
-        "static_margin_pct": float(sm), "neutral_point_x_m": d["cg_x_m"] + float(sm) / 100 * c,
+        "static_margin_pct": float(sm), "static_margin_low_pct": float(sm_low), "static_margin_high_pct": float(sm_high),
+        "static_margin_solver_pct": float(solver_sm), "body_loss_pct": losses["body"], "prop_loss_pct": losses["prop"],
+        # Moving the balance point back also moves it away from the propeller, which costs a little more.
+        "static_margin_per_m": 100 / c + losses["per_m"], "neutral_point_x_m": d["cg_x_m"] + float(sm) / (100 / c + losses["per_m"]),
         "stall_speed_ms": v_stall, "drag_n": cd * q * s, "lift_to_drag": cl_need / cd,
         "drag_induced_n": cd_induced * q * s, "drag_friction_n": (cd_wing + cd_tail) * q * s, "drag_body_n": cd_extra * q * s,
     }

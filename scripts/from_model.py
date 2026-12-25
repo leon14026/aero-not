@@ -269,6 +269,7 @@ def design(parts, speed, name=None, thrust=None, airfoil=None, real=False, drag_
     body = group(parts, "body")
     if body is not None:
         out["body_depth_m"] = r(body[..., 2].max() - body[..., 2].min(), 3)
+        out["body_width_m"] = r(body[..., 1].max() - body[..., 1].min(), 3)
     if group(parts, "fin") is None:
         notes.append("No part called 'fin', so the sideways check is off.")
     elif body is None:

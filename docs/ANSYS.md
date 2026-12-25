@@ -94,7 +94,7 @@ python scripts/compare_cfd.py examples/trainer.json benchmarks/results.csv
 What it says, and what to do:
 
 - **Mesh not settled:** refine before believing anything else.
-- **Static margin within 5 points:** the solver agrees for this shape. The simulation has no body, so the script leaves out the 7.5 points the referee takes off for one.
+- **Static margin within 5 points:** the solver agrees for this shape. The simulation has no body, so the script leaves out what the referee takes off for a body and propeller.
 - **Static margin further out than that:** worth chasing. First check the moment point and axis.
 - **Drag:** this setup treats the air as turbulent from the front edge, so compare it with the "turbulent" column. The "smooth" column is what Aeronaut's thrust check uses.
 - **Pressure pictures:** compare the pattern with the Cruise load colours on the web page. Aeronaut shows the difference between the lower and upper surface, not the pressure on one side.

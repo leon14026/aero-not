@@ -18,7 +18,7 @@ def _balance(b):
     out = ["## Weight and balance", ""]
     out.append("- No balance point passes the stability check for certain." if room is None else
                f"- The stability check passes for certain with the balance point from {_n(room[0])} to {_n(room[1])} m behind the wing "
-               f"root's front edge. It is at {_n(b['cg_x_m'])} m" + (", inside that." if b["side"] == "inside" else f", {b['side']} of that."))
+               f"root's front edge. It is at {_n(b['cg_x_m'])} m" + (", inside that." if b["side"] == "inside" else ", ahead of that." if b["side"] == "ahead" else ", behind that."))
     if not b["parts"]:
         return out + [""]
     out += [f"- The parts add up to {_n(b['mass_kg'], 4)} kg, with a pitch inertia of {_n(b['pitch_inertia_kg_m2'])} kg m2", "",
@@ -54,6 +54,7 @@ def render(r):
             f"- Lift-to-drag ratio: {_n(n['lift_to_drag'])}{drag}",
             f"- Neutral point: {_n(n['neutral_point_x_m'])} m behind the wing root's front edge "
             "(the balance point must stay ahead of it)",
+            *_losses(n),
             f"- Wing area: {_n(n['wing_area_m2'])} m2, aspect ratio {_n(n['aspect_ratio'])}, "
             f"Reynolds number {_n(n['reynolds_cruise'])}", ""]
     if r["motion"] and r["motion"]["settle_s"] is not None:
@@ -64,9 +65,14 @@ def render(r):
     if r["defaults"]:
         out += [f"Defaults used: {', '.join(r['defaults'])}.", ""]
     out += ["Not checked: " + "; ".join(r["not_checked"]) + ".", "",
-            "The ranges for airfoil lift and drag come from wind tunnel tests (docs/VALIDATION.md); the rest are engineering estimates. Early design use only, not a flight clearance.",
+            "The ranges for airfoil lift and drag come from wind tunnel tests (docs/VALIDATION.md), and those for pitch and sideways stability from whole aircraft (docs/WHOLE_AIRCRAFT.md); the rest are engineering estimates. Early design use only, not a flight clearance.",
             "", f"Fingerprint {r['fingerprint']} | " + ", ".join(f"{k} {v}" for k, v in r["versions"].items())]
     return "\n".join(out)
+
+
+def _losses(n):
+    known = [f"{_n(n[k])} from the {what}" for k, what in (("body_loss_pct", "body"), ("prop_loss_pct", "propeller")) if n[k] is not None]
+    return [f"- Pitch stability lost, already taken off (% of chord): {', '.join(known)}"] if known else []
 
 
 def render_stress(name, rows):

@@ -107,16 +107,23 @@ Short sprints. Each one ends with something usable.
 - [ ] Propellers over 14 inch, and three blades
 - [ ] Offline CFD to correct body drag and the join between wing and body
 
-## Sprint 18: whole aircraft (0.14, this version)
+## Sprint 18: whole aircraft (0.14, done)
 
 - [x] Compared with three measured aircraft: Ultra Stick 120, Navion and Cessna 172 (docs/WHOLE_AIRCRAFT.md)
 - [x] Pitch stability now allows for the body and propeller. Many more designs get Can't say: 43% of 300 random ones, up from 11%
 - [x] The fin stands on the tail instead of at the wing's height, which had cost it up to half its strength
 - [x] Low end of maximum lift lowered to fit measured wings
 
+## Sprint 19: body and propeller (0.15, this version)
+
+- [x] Pitch stability lost to the body and the propeller, from their sizes (NACA Report 711), instead of one figure for everything
+- [x] Checked against nine aircraft measured in flight: out by 2.4 points at most
+- [x] The range is 11 points wide when both are given, where it was 15. Can't say drops from 43% to 27% of 300 random designs, and to 21% with a parts list
+- [x] Body width and propeller position as optional fields, and the report says which details would narrow the range
+
 ## Next: make the ranges narrower again, with evidence
 
-- [ ] Split the stability loss into body and propeller, using their sizes. The Navion lost 4 points with no propeller and 14 at high power
+- [ ] Why the Ultra Stick 120 is less stable than the formulas say: small tails at low speed are the suspect
 - [ ] More measured aircraft, above all small ones with slim bodies
 - [ ] Trim (one aircraft so far) and induced drag
 - [ ] Rough or home-built wing surfaces

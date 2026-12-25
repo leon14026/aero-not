@@ -117,7 +117,7 @@ Small aircraft fly at far lower Reynolds numbers, where errors are larger. So th
 | Real maximum lift, compared with the model | 5% to 24% lower | 9% lower to 5% higher |
 | Real friction drag, compared with the model | 4% lower to 43% higher | 2% lower to 20% higher |
 
-The referee's ranges for airfoil lift and drag cover these results. Details are in [docs/VALIDATION.md](docs/VALIDATION.md). The ranges for pitch stability, yaw stiffness and maximum lift are checked against three whole aircraft in [docs/WHOLE_AIRCRAFT.md](docs/WHOLE_AIRCRAFT.md). Trim, induced drag and fuselage drag are still engineering estimates.
+The referee's ranges for airfoil lift and drag cover these results. Details are in [docs/VALIDATION.md](docs/VALIDATION.md). The ranges for pitch stability, yaw stiffness and maximum lift are checked against whole aircraft in [docs/WHOLE_AIRCRAFT.md](docs/WHOLE_AIRCRAFT.md). Trim, induced drag and fuselage drag are still engineering estimates.
 
 ## Built on
 

@@ -1,8 +1,6 @@
 """Weight and balance: add up a parts list, and work out where the balance point may sit."""
 import re
 
-from . import rules
-
 MAX_PARTS = 60
 # Moving one of these changes the aerodynamics too, so it is a new design and not a balance fix.
 SHAPE = re.compile(r"\b(wings?|tail|stabili[sz]er|fin|rudder|elevator|body|fuselage)\b", re.I)
@@ -17,10 +15,11 @@ def add_up(parts):
 
 def window(n, least, most):
     """Balance points where the whole likely range of the stability check passes, front to back. None if there are none."""
-    low, high = least + rules.SM_BAND_PTS, most - rules.SM_BAND_PTS
+    sm = n["static_margin_pct"]
+    low, high = least + sm - n["static_margin_low_pct"], most - (n["static_margin_high_pct"] - sm)
     if low >= high:
         return None
-    return [n["neutral_point_x_m"] - pct / 100 * n["mean_chord_m"] for pct in (high, low)]
+    return [n["neutral_point_x_m"] - pct / n["static_margin_per_m"] for pct in (high, low)]
 
 
 def study(d, n, lim):

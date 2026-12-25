@@ -97,7 +97,7 @@ def model(d, n):
     if thrust is None:
         thrust = 3 * total * q
         guesses.append("the motor, sized at three times cruise drag")
-    looser = -rules.SM_SHIFT_PTS / 100 * math.degrees(per_angle[0])
+    looser = (n["static_margin_solver_pct"] - n["static_margin_pct"]) / 100 * math.degrees(per_angle[0])
     return {
         "name": d["name"], "mass": d["mass_kg"], "gravity": physics.G, "density": n["air_density_kg_m3"],
         "area": s, "chord": c, "span": b, "inertia": [roll, pitch, roll + pitch],

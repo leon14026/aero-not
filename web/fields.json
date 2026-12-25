@@ -30,7 +30,8 @@
   ]},
   {"title": "Size and weight spread", "fields": [
     {"key": "length_m", "label": "Length, nose to tail", "unit": "m", "step": 0.05, "optional": true, "hint": "Fill this in to see how the nose moves after a bump"},
-    {"key": "body_depth_m", "label": "Body depth", "unit": "m", "step": 0.01, "optional": true, "hint": "Tallest part of the body, without wing or fin. Needed with a fin, because the body works against it"},
+    {"key": "body_depth_m", "label": "Body depth", "unit": "m", "step": 0.01, "optional": true, "hint": "Tallest part of the body, without wing or fin. Needed with a fin, because the body works against it. With the length, it also narrows the pitch stability range"},
+    {"key": "body_width_m", "label": "Body width", "unit": "m", "step": 0.01, "optional": true, "hint": "Widest part of the body. A wide body makes the nose less stable. Left empty, it is taken to be as wide as it is deep"},
     {"key": "pitch_inertia_kg_m2", "label": "Pitch inertia", "unit": "kg m2", "step": 0.001, "optional": true, "hint": "Only if you measured it or have it from CAD. Otherwise it is estimated from the length"}
   ]},
   {"title": "Motor, propeller, battery", "closed": true, "fields": [
@@ -42,6 +43,7 @@
     {"key": "power.motor_no_load_a", "label": "No-load current", "unit": "A", "step": 0.1, "optional": true, "hint": "Also called idle current"},
     {"key": "power.motor_max_a", "label": "Motor current limit", "unit": "A", "step": 1, "optional": true},
     {"key": "power.motors", "label": "Number of motors", "unit": "", "step": 1, "optional": true, "default": 1},
+    {"key": "power.prop_x_m", "label": "Propeller distance behind wing", "unit": "m", "step": 0.01, "optional": true, "hint": "From the front edge of the wing root. Negative is ahead of it. Left empty, it is at the nose"},
     {"key": "power.battery_cells", "label": "Battery cells (S)", "unit": "", "step": 1, "optional": true},
     {"key": "power.battery_mah", "label": "Battery capacity", "unit": "mAh", "step": 100, "optional": true}
   ]},
