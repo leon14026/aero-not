@@ -1,0 +1,4 @@
+# Pure-Python packages the web page adds to Pyodide. Keep versions equal to requirements.txt.
+aerosandbox==4.3.1 --hash=sha256:078548d245eb02391da7e2b51107593bb58e836880027fba25f09deda81916e0
+neuralfoil==0.4.1 --hash=sha256:594e225397468e339c0ecd2e5097deada170a0dbf15963fe6daa0239266c388e
+dill==0.4.1 --hash=sha256:1e1ce33e978ae97fcfcff5638477032b801c46c7c65cf717f95fbc2248f79a9d
