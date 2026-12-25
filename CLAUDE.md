@@ -34,7 +34,7 @@ Rules for this job:
 - Pushing to `main` publishes the live site once the repository is public. Ask the owner first.
 - A solver version bump changes `requirements.txt` and `requirements-web.txt` together.
 - Run `pip install -r requirements-dev.txt` and `python -m pytest -q` before every commit.
-- A new physics feature needs a test against outside evidence: tunnel data or a hand calculation. A changed error band needs its source in the comment.
+- A new physics feature needs a test against outside evidence: tunnel data or a hand calculation. A changed error band needs its source in the comment. Bands marked MEASURED come from `scripts/measure_ranges.py`: run it again after a solver version bump. The UIUC data files it reads have their own licence, so never commit them.
 - Don't use the airfoil model's own confidence score as a gate. It stays high after the stall, where lift is about 60% wrong (`test_model_is_confidently_wrong_after_stall`).
 - Keep the engine pure Python on top of AeroSandbox, with no AeroSandbox optimizer (`Opti`): it has to run in the browser through Pyodide, where that solver is missing.
 - Same design, same package versions, same verdict. No randomness, no clock, no network in `aeronot/`.

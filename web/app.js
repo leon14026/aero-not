@@ -172,7 +172,7 @@ function show(answer) {
   box.append(make("div", { className: "headline" }, make("h2", { className: css(r.verdict), textContent: say(r.verdict) }), make("p", { textContent: why })));
   if (r.outside_model.length) box.append(make("ul", { className: "reasons" }, ...r.outside_model.map((t) => make("li", { textContent: t }))));
   for (const c of r.checks) box.append(row(c));
-  box.append(make("p", { className: "key", textContent: "Each bar is the likely range, with a tick at the best guess. The shaded zone is where the design needs to be. Ranges are engineering estimates, not measured error." }));
+  box.append(make("p", { className: "key", textContent: "Each bar is the likely range, with a tick at the best guess. The shaded zone is where the design needs to be. Ranges for airfoil lift and drag come from wind tunnel tests; the rest are engineering estimates." }));
 
   const n = r.numbers, bare = r.drag_known ? "" : ", no body";
   const facts = [["Stall speed", num(n.stall_speed_ms) + " m/s"], ["Angle of attack in cruise", num(n.alpha_cruise_deg) + "°"],

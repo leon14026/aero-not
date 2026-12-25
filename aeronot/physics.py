@@ -125,4 +125,5 @@ def analyse(d):
         "alpha_cruise_deg": float(alpha), "tail_trim_deg": float(trim),
         "static_margin_pct": float(sm), "neutral_point_x_m": d["cg_x_m"] + float(sm) / 100 * c,
         "stall_speed_ms": v_stall, "drag_n": cd * q * s, "lift_to_drag": cl_need / cd,
+        "drag_induced_n": cd_induced * q * s, "drag_friction_n": (cd_wing + cd_tail) * q * s, "drag_body_n": cd_extra * q * s,
     }

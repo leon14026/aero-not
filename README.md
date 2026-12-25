@@ -66,11 +66,18 @@ Airfoil model against NASA's NACA 0012 tunnel data (Ladson, NASA TM 4074, 1988),
 | 15.5 to 17.5 deg | 6% | 16% |
 | Above 17.5 deg (stalled) | 62% | 89% |
 
-Small aircraft fly at far lower Reynolds numbers, where errors are likely larger. That has not been measured here yet, so the error ranges in `aeronot/rules.py` are engineering estimates. Measuring them is next in `docs/BACKLOG.md`.
+Small aircraft fly at far lower Reynolds numbers, where errors are larger. So the model was also compared with the University of Illinois low-speed tunnel tests, on nine airfoils small aircraft use:
+
+| | Reynolds number below 125,000 | Above 125,000 |
+|---|---|---|
+| Real maximum lift, compared with the model | 5% to 24% lower | 9% lower to 5% higher |
+| Real friction drag, compared with the model | 4% lower to 43% higher | 2% lower to 20% higher |
+
+The referee's ranges for airfoil lift and drag cover these results. Details are in [docs/VALIDATION.md](docs/VALIDATION.md). The ranges for whole-wing effects, stability, trim and fuselage drag are still engineering estimates.
 
 ## Built on
 
-[AeroSandbox](https://github.com/peterdsharpe/AeroSandbox) and [NeuralFoil](https://github.com/peterdsharpe/NeuralFoil) by Peter Sharpe. The web page also uses [Pyodide](https://pyodide.org), [CasADi](https://web.casadi.org), [SciPy](https://scipy.org) and the [Barlow](https://github.com/jpt/barlow) typeface. The tunnel data comes from [NASA's Turbulence Modeling Resource](https://tmbwg.github.io/turbmodels/naca0012_val.html).
+[AeroSandbox](https://github.com/peterdsharpe/AeroSandbox) and [NeuralFoil](https://github.com/peterdsharpe/NeuralFoil) by Peter Sharpe. The web page also uses [Pyodide](https://pyodide.org), [CasADi](https://web.casadi.org), [SciPy](https://scipy.org) and the [Barlow](https://github.com/jpt/barlow) typeface. The tunnel data comes from [NASA's Turbulence Modeling Resource](https://tmbwg.github.io/turbmodels/naca0012_val.html). The error ranges use measurements produced under the [UIUC Low-Speed Airfoil Test program](https://m-selig.ae.illinois.edu/uiuc_lsat.html).
 
 ## Licence
 

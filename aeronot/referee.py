@@ -54,7 +54,8 @@ def check(d):
                        "min": minimum, "max": maximum, "verdict": judge(low, high, minimum, maximum), "note": note})
 
     v, vs = d["cruise_speed_ms"], n["stall_speed_ms"]
-    vs_low, vs_high = vs / math.sqrt(rules.CLMAX_HIGH), vs / math.sqrt(rules.CLMAX_LOW)
+    lift_low, lift_high = rules.max_lift_band(n["reynolds_stall"])
+    vs_low, vs_high = vs / math.sqrt(lift_high), vs / math.sqrt(lift_low)
     add("speed_ratio", "Cruise speed vs stall speed", "x", v / vs_high, v / vs, v / vs_low, lim["speed_ratio_min"])
     if d["requirements.max_stall_speed_ms"] is not None:
         add("stall_speed", "Stall speed", "m/s", vs_low, vs, vs_high, maximum=d["requirements.max_stall_speed_ms"])
@@ -62,7 +63,7 @@ def check(d):
         math.atan(n["gust_factor"] * lim["gust_ms"] / v))
     g = n["cl_max"] / cl_gust
     add("gust", f"Lift left in a {lim['gust_ms']:g} m/s upward gust", "x",
-        g * rules.CLMAX_LOW, g, g * rules.CLMAX_HIGH, 1.0)
+        g * lift_low, g, g * lift_high, 1.0)
     sm = n["static_margin_pct"]
     add("stability", "Pitch stability (static margin)", "% chord", sm + rules.SM_LOW_PTS, sm, sm + rules.SM_HIGH_PTS,
         lim["static_margin_min_pct"], lim["static_margin_max_pct"])
@@ -72,8 +73,11 @@ def check(d):
     if d["thrust_n"] is not None:
         ratio = d["thrust_n"] / n["drag_n"]
         known = d["extra_drag_area_m2"] is not None
-        add("thrust", "Thrust vs cruise drag", "x", ratio / rules.DRAG_HIGH if known else 0.0, ratio,
-            ratio / rules.DRAG_LOW, lim["thrust_ratio_min"],
+        friction = rules.blend(rules.AIRFOIL_DRAG, n["reynolds_cruise"])
+        drag_low, drag_high = (n["drag_induced_n"] * rules.INDUCED_DRAG[i] + n["drag_friction_n"] * friction[i]
+                               + n["drag_body_n"] * rules.BODY_DRAG[i] for i in (0, 1))
+        add("thrust", "Thrust vs cruise drag", "x", d["thrust_n"] / drag_high if known else 0.0, ratio,
+            d["thrust_n"] / drag_low, lim["thrust_ratio_min"],
             note="" if known else "Fuselage drag was not given, so this can fail but cannot pass.")
 
     reasons = envelope(d, n)

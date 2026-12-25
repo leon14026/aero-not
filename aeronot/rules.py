@@ -5,8 +5,8 @@ Each check gives a range (low, best guess, high), not one number:
   whole range breaks the limit -> FAIL
   the limit is inside the range -> CAN'T SAY
 
-Bands marked ASSUMED are engineering judgement, not measurements. Replacing
-them with measured ones is the top item in docs/BACKLOG.md.
+Bands marked MEASURED come from wind tunnel tests (docs/VALIDATION.md). Bands marked
+ASSUMED are engineering judgement. Replacing those is in docs/BACKLOG.md.
 """
 
 # --- Limits. A design's "requirements" block can override those in DEFAULTS. ---
@@ -19,12 +19,29 @@ DEFAULTS = {
 }
 TRIM_LIMIT_DEG = 8.0               # tail angle change needed for level flight
 
-# --- Error bands ---
+# --- Error bands: real value divided by model value ---
+# MEASURED: eight airfoils for lift, nine for drag. The model gets much worse at low Reynolds number.
+RE_LOW, RE_HIGH = 1.25e5, 1.5e5    # below the first use BELOW, above the second use ABOVE, blend between
+AIRFOIL_LIFT = {"below": (0.75, 1.06), "above": (0.90, 1.06)}
+AIRFOIL_DRAG = {"below": (0.90, 1.45), "above": (0.95, 1.25)}
 WING_CLMAX_FACTOR = 0.9            # a finite wing stalls before its airfoil does (textbook)
-CLMAX_LOW, CLMAX_HIGH = 0.75, 1.05 # ASSUMED. Model read about 10% high against Ladson (1988)
-DRAG_LOW, DRAG_HIGH = 0.90, 1.35   # ASSUMED. Small aircraft drag is hard to predict
+WING_LIFT = (0.94, 1.05)           # ASSUMED: how far a real wing strays from that factor
+INDUCED_DRAG = (0.95, 1.10)        # ASSUMED
+BODY_DRAG = (0.80, 1.30)           # ASSUMED: the user's own drag area is rarely exact
 SM_LOW_PTS, SM_HIGH_PTS = -8.0, 3.0  # ASSUMED. Fuselage and propeller usually reduce stability
 TRIM_BAND_DEG = 2.0                # ASSUMED
+
+
+def blend(band, reynolds):
+    """The (low, high) band at a Reynolds number."""
+    t = min(max((reynolds - RE_LOW) / (RE_HIGH - RE_LOW), 0.0), 1.0)
+    return tuple(a + (b - a) * t for a, b in zip(band["below"], band["above"]))
+
+
+def max_lift_band(reynolds):
+    low, high = blend(AIRFOIL_LIFT, reynolds)
+    return low * WING_LIFT[0], high * WING_LIFT[1]
+
 
 # --- Where the physics is trusted. Outside this, no check may say PASS or FAIL. ---
 RE_MIN, RE_MAX = 8.0e4, 6.0e6      # wing Reynolds number at stall speed / at cruise
