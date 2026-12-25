@@ -91,7 +91,7 @@ They are for looking at. No label uses them.
 
 ## The flying game
 
-It decides no label. The solver gives the lift, stability and damping, and the page only adds the forces up through time. Against published Cessna 172 values, its roll damping, yaw damping, yaw stiffness and side force are within 15%, pitch damping within 25% and roll from turning within 30%. Roll from a sideways slip comes out about half, because the solver does not see a high wing sitting on the body. The game leaves out the late arrival of the wing's downwash at the tail, so the nose settles a little less firmly than in the checker. Control strength, sideways weight spread, thrust with speed, and flight after the stall are OURS.
+It decides no label. The solver gives the lift, stability and damping, and the page only adds the forces up through time. Against published Cessna 172 values, its roll damping, yaw damping, yaw stiffness and side force are within 15%, pitch damping within 25% and roll from turning within 30%. Roll from a sideways slip comes out about half, because the solver does not see a high wing sitting on the body. The game leaves out the late arrival of the wing's downwash at the tail, so the nose settles a little less firmly than in the checker. Control strength, sideways weight spread, thrust with speed, the wheels, and flight after the stall are OURS.
 
 ## What is our own judgement
 

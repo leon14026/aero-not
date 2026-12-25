@@ -21,10 +21,29 @@ export function angles([w, x, y, z]) {
     yaw: Math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z)) };
 }
 
+// Wheels, runway and lift-off speed. ESTIMATES: a design file has no wheels, so every design gets two under the
+// balance point and one at the nose, tall enough to clear the propeller, and sits nose-up enough to lift itself off.
+export function gear(m) {
+  const g = m.shape, tilt = clamp((m.CL_max / 1.55 - m.CL_0) / m.CL_alpha, 0, 0.14), prop = clamp(m.span * 0.075, 0.05, 0.9);
+  const tall = Math.max(g.body_depth_m * 1.15, g.body_depth_m * 0.45 + prop * 1.15) + 0.03 * m.span, ends = Math.max(g["tail.x_m"] + g["tail.chord_m"], g["fin.x_m"] + g["fin.chord_m"]) - g["cg_x_m"];
+  const leg = (x, y) => [x, y, (tall + x * Math.sin(tilt)) / Math.cos(tilt)];
+  const rear = -0.12 * m.chord - tall * Math.tan(tilt); // far enough back not to tip onto its tail
+  const front = Math.max(0.6 * (g.length_m - ends), 0.5 * m.chord), lift = 1.2 * m.stall_speed;
+  const pull = Math.max(m.thrust * 1.3 / m.mass - 1, 0.5), roll = lift * lift / (2 * pull);
+  // Two main wheels, the nose wheel, and a skid under the tail.
+  return { tilt, tall, lift, legs: [leg(rear, 0.13 * m.span), leg(rear, -0.13 * m.span), leg(front, 0), [-ends, 0, 0.02 * m.span]],
+    ends, length: clamp(roll * 4, 200, 600), width: clamp(m.span * 7, 10, 40) };
+}
+// Standing on the runway, ready to go. It starts at x = 0 and runs north.
+export function park(m) {
+  const g = gear(m);
+  return { ...launch(m), at: [4 + g.ends, 0, -g.tall], q: fromAngles(0, g.tilt, 0), v: [0, 0, 0], speed: 0, alpha: 0, gear: g, ground: true, flown: false };
+}
+
 export function launch(m, height = 30) {
   const v = m.cruise_speed;
   return { at: [0, 0, -height], q: fromAngles(0, m.alpha, 0), v: [v * Math.cos(m.alpha), 0, v * Math.sin(m.alpha)], w: [0, 0, 0],
-    time: 0, state: "flying", alpha: m.alpha, slip: 0, speed: v, stalled: 0, load: 1, left: 0 };
+    time: 0, state: "flying", alpha: m.alpha, slip: 0, speed: v, stalled: 0, load: 1, left: 0, gear: gear(m), ground: false, flown: true };
 }
 
 // stick: { pitch, roll, yaw } from -1 to 1, throttle from 0 to 1. wind: air movement in the world, m/s.
@@ -57,8 +76,34 @@ export function forces(m, s, stick, wind) {
   };
 }
 
+// The push of the ground on the wheels: springs, side grip, and brakes when the throttle is closed (ESTIMATE).
+function wheels(m, s, stick) {
+  const force = [0, 0, 0], moment = [0, 0, 0], weight = m.mass * m.gravity;
+  let touching = false;
+  s.gear.legs.forEach((leg, i) => {
+    const down = turn(s.q, leg), deep = s.at[2] + down[2];
+    if (deep <= 0) return;
+    touching = true;
+    const stiff = [0.5, 0.5, 0.3, 0.3][i] * weight / (0.006 * m.span), damp = 0.9 * Math.sqrt(stiff * m.mass / 2);
+    const [p, q, r] = s.w, move = turn(s.q, [s.v[0] + q * leg[2] - r * leg[1], s.v[1] + r * leg[0] - p * leg[2], s.v[2] + p * leg[1] - q * leg[0]]);
+    const load = clamp(stiff * deep + damp * move[2], 0, 12 * weight), { yaw } = angles(s.q);
+    const way = yaw + (i === 2 ? (stick.steer || 0) * 0.5 / (1 + s.speed / 4) : 0), [c, n] = [Math.cos(way), Math.sin(way)];
+    const along = move[0] * c + move[1] * n, across = -move[0] * n + move[1] * c, brake = stick.throttle < 0.03 && i < 2 ? 0.35 : 0.03;
+    const a = -load * brake * clamp(along / 0.3, -1, 1), b = -load * 0.7 * clamp(across / 0.4, -1, 1);
+    const push = back(s.q, [a * c - b * n, a * n + b * c, -load]);
+    push.forEach((v, k) => { force[k] += v; });
+    moment[0] += leg[1] * push[2] - leg[2] * push[1]; moment[1] += leg[2] * push[0] - leg[0] * push[2]; moment[2] += leg[0] * push[1] - leg[1] * push[0];
+  });
+  return { force, moment, touching };
+}
+
 function step(m, s, stick, wind) {
   const f = forces(m, s, stick, wind), g = back(s.q, [0, 0, m.gravity]), [p, q, r] = s.w, [u, v, w] = s.v, [ix, iy, iz] = m.inertia;
+  if (-s.at[2] < s.gear.tall * 3) {
+    const k = wheels(m, s, stick);
+    k.force.forEach((e, i) => { f.force[i] += e; f.moment[i] += k.moment[i]; });
+    s.ground = k.touching;
+  } else s.ground = false;
   const [fx, fy, fz] = f.force, [l, n, o] = f.moment;
   s.w = [p + STEP * (l + (iy - iz) * q * r) / ix, q + STEP * (n + (iz - ix) * p * r) / iy, r + STEP * (o + (ix - iy) * p * q) / iz];
   s.v = [u + STEP * (fx / m.mass + g[0] + r * v - q * w), v + STEP * (fy / m.mass + g[1] + p * w - r * u), w + STEP * (fz / m.mass + g[2] + q * u - p * v)];
@@ -77,13 +122,17 @@ export function fly(m, s, stick, wind, seconds) {
     if (s.stalled < 0.2) s.left = s.w[0] < 0 ? -1 : 1; // which wing drops first
     const move = step(m, s, stick, wind);
     if (!finite([...s.at, ...s.v, ...s.w])) { s.state = "crashed"; s.why = "The motion ran away."; break; }
-    const { roll, pitch } = angles(s.q), low = Math.abs(Math.sin(roll)) * m.span / 2;
-    if (-s.at[2] <= Math.max(0.12, low)) {
-      const sink = move[2];
-      const why = sink > 2.5 ? `Hit the ground at ${sink.toFixed(1)} m/s downwards.` : Math.abs(roll) > 0.45 ? "A wing tip caught the ground."
-        : pitch < -0.25 ? "Landed nose first." : "";
-      s.state = why ? "crashed" : "landed"; s.why = why; s.sink = sink;
-    }
+    if (-s.at[2] > s.gear.tall + 1.5) s.flown = true;
+    const sink = move[2], g = m.shape, half = m.span / 2, rise = half * Math.tan(g["wing.dihedral_deg"] * Math.PI / 180);
+    const depth = (p) => s.at[2] + turn(s.q, p)[2]; // above 0 means under the ground
+    if (s.ground && !s.down) { s.down = true; s.sink = sink; } else if (!s.ground) s.down = false;
+    const why = s.ground && sink > 2.5 ? `Hit the ground at ${sink.toFixed(1)} m/s downwards.`
+      : depth([0, half, -rise]) > 0 || depth([0, -half, -rise]) > 0 ? "A wing tip caught the ground."
+      : depth([g.length_m - s.gear.ends, 0, g.body_depth_m * 0.45]) > 0 ? "The nose hit the ground."
+      : depth([0, 0, 0]) > 0 ? "It came down on its back."
+      : !s.flown && s.at[0] > s.gear.length * 2 ? "It ran two runway lengths and never left the ground." : "";
+    if (why) { s.state = "crashed"; s.why = why; }
+    else if (s.flown && s.ground && Math.hypot(...s.v) < 1) { s.state = "landed"; s.why = ""; s.home = s.at[0] > -5 && s.at[0] < s.gear.length && Math.abs(s.at[1]) < s.gear.width / 2; }
   }
   return s;
 }
@@ -91,19 +140,21 @@ export function fly(m, s, stick, wind, seconds) {
 // Help with banking: the arrow keys ask for a bank angle and this holds it. It never touches pitch,
 // so a design that will not keep its nose steady still feels that way.
 export function levelWings(m, s, want) {
-  const { roll } = angles(s.q);
-  return clamp((want * 0.8 - roll) * 1.6 - s.w[0] * 0.12, -1, 1);
+  const { roll } = angles(s.q), room = clamp((-s.at[2] - s.gear.tall) / (3 * m.span), 0.05, 0.65); // less bank near the ground, to keep the tips clear
+  return clamp((want * room - roll) * 1.6 - s.w[0] * 0.12, -1, 1);
 }
 
-// Hoops to fly through, spaced so every design has about the same time between them.
+// One circuit: climb out, turn right, come back alongside, turn right again and line up with the runway.
 export function course(m) {
-  const gap = clamp(m.cruise_speed * 6, 50, 220), size = clamp(m.span * 4.2, 6, 18), out = [];
-  let [x, y, way] = [0, 0, 0];
-  for (const [bend, height] of [[0, 30], [0.25, 32], [0.45, 36], [0.3, 38], [-0.35, 34], [-0.55, 30], [-0.5, 28], [0.2, 26]]) {
-    way += bend; x += gap * Math.cos(way); y += gap * Math.sin(way);
-    out.push({ at: [x, y, -height], way, size });
-  }
-  return out;
+  const { length } = gear(m), gap = clamp(m.cruise_speed * 6, 50, 220), size = clamp(m.span * 4.2, 6, 18), wide = gap * 1.3;
+  const top = clamp(gap * 0.3, 20, 45), start = length * 0.6 + gap, low = Math.max(size + 4, gap * 0.15);
+  const spots = [[0, 0, 0], [start, 0, top * 0.75], [start + gap * 0.75, wide * 0.5, top], [start, wide, top * 1.1], [start - gap * 1.1, wide * 1.12, top * 1.25],
+    [start - gap * 2.2, wide, top], [-gap * 2.1, wide, top * 0.9], [-gap * 2.85, wide * 0.5, top * 0.85], [-gap * 1.3, 0, low], [0, 0, 0]];
+  // Each hoop faces along the path from the one before to the one after. The last faces the runway.
+  return spots.slice(1, -1).map(([x, y, h], i) => {
+    const a = spots[i], b = spots[i + 2];
+    return { at: [x, y, -h], way: i === 7 ? 0 : Math.atan2(b[1] - a[1], b[0] - a[0]), size };
+  });
 }
 // Between two places, did the aircraft go through this hoop (1), fly past outside it (-1), or neither (0)?
 export function passed(hoop, from, to) {

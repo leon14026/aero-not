@@ -31,16 +31,18 @@
   <section id="card" aria-live="polite">
     <h2 id="cardTitle">Getting your aircraft ready</h2>
     <p id="cardText">The first visit downloads about 48 MB, then your browser keeps it.</p>
+    <p id="feel" hidden></p>
     <progress id="progress" max="100" value="0"></progress>
     <div id="setup" hidden>
       <div class="pick">
         <div class="views" role="group" aria-label="Wind"><button data-wind="calm" aria-pressed="false">Calm</button><button data-wind="breeze" aria-pressed="true">Breeze</button><button data-wind="gusty" aria-pressed="false">Gusty</button></div>
+        <div class="views" role="group" aria-label="Start"><button data-start="runway" aria-pressed="true">Runway</button><button data-start="air" aria-pressed="false">In the air</button></div>
         <label><input type="checkbox" id="help" checked> Hold the wings steady for me</label>
         <label><input type="checkbox" id="pull"> Pull back to climb, like a real stick</label>
       </div>
       <button id="go" class="main">Fly</button>
       <table class="keys"><tbody>
-        <tr><th scope="row">Up / Down</th><td>Nose up / nose down</td></tr><tr><th scope="row">Left / Right</th><td>Bank to turn</td></tr>
+        <tr><th scope="row">Up / Down</th><td>Nose up / nose down</td></tr><tr><th scope="row">Left / Right</th><td>Bank to turn, steer on the ground</td></tr>
         <tr><th scope="row">W / S</th><td>More / less throttle</td></tr><tr><th scope="row">A / D</th><td>Rudder</td></tr>
         <tr><th scope="row">Space / R</th><td>Pause / start again</td></tr>
       </tbody></table>

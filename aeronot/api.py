@@ -22,7 +22,8 @@ def handle(kind, text):
             if r["outside_model"]:
                 return json.dumps({"ok": False, "questions": [], "problems": [
                     f"The solver cannot fly it: the design is outside what the model covers. Aeronaut says: {r['words']}. The checker shows why."]})
-            return json.dumps({"ok": True, "model": flight.model(d, physics.analyse(d)), "words": r["words"], "verdict": r["verdict"]})
+            return json.dumps({"ok": True, "model": flight.model(d, physics.analyse(d)), "words": r["words"], "verdict": r["verdict"],
+                               "feel": flight.feel(r)})
         if kind == "check":
             r = referee.check(d)
             loads = None if r["outside_model"] else physics.loads(d, physics.analyse(d))

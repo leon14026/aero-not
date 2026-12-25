@@ -1,10 +1,10 @@
 // The flying game: scenery, controls and rules. The motion is in flight.js, the numbers come from the engine.
-import { angles, clamp, course, fly, launch, levelWings, passed, turn } from "./flight.js";
+import { angles, clamp, course, fly, launch, levelWings, park, passed, turn } from "./flight.js";
 
 const $ = (id) => document.getElementById(id);
 const STORE = "aeronaut.design", BEST = "aeronaut.best";
 const canvas = $("sky"), ctx = canvas.getContext("2d");
-let model = null, label = "", ship = null, hoops = [], next = 0, hits = 0, mode = "loading", wind = "breeze", gust = [0, 0, 0], steady = [0, 0, 0];
+let model = null, label = "", ship = null, hoops = [], next = 0, hits = 0, mode = "loading", wind = "breeze", start = "runway", gust = [0, 0, 0], steady = [0, 0, 0];
 let stick = { pitch: 0, roll: 0, yaw: 0, throttle: 0 }, keys = new Set(), touch = null, camera = null, spinner = 0, stalledAt = -9;
 
 // --- The solver ---
@@ -24,7 +24,7 @@ function prepare(design) {
   waitingFor = design;
   mode = "loading"; ship = null;
   card("Getting your aircraft ready", solverReady ? "Working out how it flies." : "The first visit downloads about 48 MB, then your browser keeps it.");
-  $("progress").hidden = solverReady; $("setup").hidden = true; $("dials").hidden = true;
+  $("progress").hidden = solverReady; $("setup").hidden = true; $("feel").hidden = true; $("dials").hidden = true;
   if (solverReady) worker.postMessage({ id: ++asked, kind: "fly", text: JSON.stringify(design) });
 }
 function ready(answer) {
@@ -33,9 +33,11 @@ function ready(answer) {
   $("guesses").textContent = `Estimated here, so not proof of how the real one flies: ${model.guesses.join(", ")}.`;
   $("setup").hidden = false; $("progress").hidden = true;
   reset();
-  card("Ready to fly", `You start in the air at ${model.cruise_speed.toFixed(0)} m/s. Fly through ${hoops.length} hoops, then land gently if you can.`, "Fly");
+  $("feel").textContent = answer.feel ? `What to expect: ${answer.feel}` : ""; $("feel").hidden = !answer.feel;
+  card("Ready to fly", intro(), "Fly");
 }
-function trouble(title, text) { mode = "loading"; card(title, text); $("progress").hidden = true; $("setup").hidden = true; }
+const intro = () => `${start === "runway" ? "Take off" : `You start in the air at ${model.cruise_speed.toFixed(0)} m/s`}, fly the ${hoops.length} hoops round the circuit, then land back on the runway.`;
+function trouble(title, text) { mode = "loading"; $("feel").hidden = true; card(title, text); $("progress").hidden = true; $("setup").hidden = true; }
 function card(title, text, button) {
   $("card").hidden = false; $("cardTitle").textContent = title; $("cardText").textContent = text;
   if (button) { $("go").textContent = button; $("go").focus({ preventScroll: true }); }
@@ -43,10 +45,12 @@ function card(title, text, button) {
 
 // --- Playing ---
 function reset() {
-  ship = launch(model); hoops = course(model); next = 0; hits = 0; cheer = -9; news = ""; gust = [0, 0, 0]; stalledAt = -9; camera = null;
-  stick = { pitch: 0, roll: 0, yaw: 0, throttle: model.throttle };
-  $("lever").querySelector("input").value = model.throttle * 100;
-  const far = Math.random() * 2 * Math.PI, blow = { calm: 0, breeze: 0.12, gusty: 0.22 }[wind] * model.cruise_speed;
+  const grounded = start === "runway";
+  ship = grounded ? park(model) : launch(model); hoops = course(model); next = 0; hits = 0; cheer = -9; news = ""; gust = [0, 0, 0]; stalledAt = -9; camera = null;
+  stick = { pitch: 0, roll: 0, yaw: 0, throttle: grounded ? 0 : model.throttle };
+  $("lever").querySelector("input").value = stick.throttle * 100;
+  // Runways point into the wind, so it comes from ahead, up to 35 degrees off.
+  const far = Math.PI + (Math.random() - 0.5) * 1.2, blow = { calm: 0, breeze: 0.12, gusty: 0.22 }[wind] * model.cruise_speed;
   steady = [blow * Math.cos(far), blow * Math.sin(far), 0];
   mode = "ready"; $("dials").hidden = false; $("alarm").textContent = "";
 }
@@ -59,16 +63,17 @@ function pause() { if (mode === "flying") { mode = "paused"; card("Paused", "Tak
 function over() {
   const time = ship.time, all = hits === hoops.length;
   mode = "over";
-  let text = ship.state === "landed" ? `Down gently at ${ship.sink.toFixed(1)} m/s, after ${hits} of ${hoops.length} hoops.` : `${ship.why} You flew through ${hits} of ${hoops.length} hoops in ${time.toFixed(0)} s.`;
+  let text = ship.state === "landed" ? `Touched down at ${Math.max(0, ship.sink).toFixed(1)} m/s downwards${ship.home ? "" : " and stopped on the grass"}, after ${hits} of ${hoops.length} hoops.` : `${ship.why} You flew through ${hits} of ${hoops.length} hoops in ${time.toFixed(0)} s.`;
   if (ship.state === "crashed") {
     if (model.Cm_alpha > 0) text += " This design is tail-heavy, so its nose never comes back by itself. Move the balance point forward in the checker and try again.";
+    else if (model.Cn_beta <= 0) text += " Its fin is too small to hold it straight. Make the fin bigger in the checker and try again.";
     else if (time - stalledAt < 4) text += ` It stalled first: below about ${model.stall_speed.toFixed(0)} m/s, or with the nose pulled up hard, the wing stops holding it.`;
   }
   if (all) text += best();
-  card(ship.state === "landed" ? (all ? "All hoops, and a landing" : "Landed") : "Crashed", text, "Fly again");
+  card(ship.state === "landed" ? (all && ship.home ? "Full circuit, back on the runway" : all ? "All hoops, and a landing" : "Landed") : "Crashed", text, "Fly again");
 }
 function best() {
-  const key = `${model.name}|${wind}`, time = finish;
+  const key = `${model.name}|${wind}|${start}`, time = finish;
   let all = {};
   try { all = JSON.parse(localStorage.getItem(BEST)) || {}; } catch { /* private window */ }
   const old = all[key];
@@ -87,6 +92,8 @@ function play(dt) {
   stick.yaw = ease(stick.yaw, on("d", "D") - on("a", "A"), 4);
   const lever = on("w", "W") - on("s", "S");
   if (lever) { stick.throttle = clamp(stick.throttle + lever * 0.6 * dt, 0, 1); $("lever").querySelector("input").value = stick.throttle * 100; }
+  stick.steer = clamp(over_ + stick.yaw, -1, 1);
+  if (ship.ground) over_ = 0; // on the wheels the same keys steer instead of banking
   stick.roll = $("help").checked ? levelWings(model, ship, over_) : ease(stick.roll, over_ * 0.6, 4);
 
   const rough = { calm: 0, breeze: 0.04, gusty: 0.13 }[wind] * model.cruise_speed, keep = Math.exp(-dt / 0.9);
@@ -159,12 +166,13 @@ function draw() {
     if (far > T * 13 || see([x, y, 0])[2] < -T * 1.5) continue;
     shape([[x - T / 2, y - T / 2, 0], [x + T / 2, y - T / 2, 0], [x + T / 2, y + T / 2, 0], [x - T / 2, y + T / 2, 0]], mix([99, 143, 74], far));
   }
+  runway(shape);
   // the aircraft's shadow, straight below
   const parts = airframe(), height = -ship.at[2];
   for (const p of parts) if (p.shade) shape(p.points.map(([x, y]) => [x, y, -0.02]), `rgba(20,45,25,${clamp(0.4 - height / 160, 0.1, 0.4)})`);
 
   const things = [];
-  for (const t of trees) { const far = Math.hypot(t.x - camera[0], t.y - camera[1]); if (far < 520) things.push({ far: see([t.x, t.y, 0])[2], draw: () => tree(t, far, shape, eye) }); }
+  for (const t of trees) { if (Math.abs(t.y) < ship.gear.width * 1.5 + 8 && t.x < ship.gear.length * 2) continue; const far = Math.hypot(t.x - camera[0], t.y - camera[1]); if (far < 520) things.push({ far: see([t.x, t.y, 0])[2], draw: () => tree(t, far, shape, eye) }); }
   hoops.forEach((o, i) => things.push({ far: see(o.at)[2], draw: () => hoop(o, i, shape, see, spot) }));
   for (const p of parts) things.push({ far: p.points.reduce((s, q) => s + see(q)[2], 0) / p.points.length + (p.lift || 0), draw: () => shape(p.points, p.fill, ["rgba(22,50,74,.55)", 0.8]) });
   things.sort((a, b) => b.far - a.far);
@@ -175,8 +183,14 @@ function draw() {
 const trees = (() => { // the same wood every time
   let seed = 7;
   const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  return Array.from({ length: 420 }, () => ({ x: r() * 1900 - 500, y: r() * 1900 - 700, h: 5 + r() * 7, c: r() }));
+  return Array.from({ length: 420 }, () => ({ x: r() * 2200 - 1100, y: r() * 1500 - 550, h: 5 + r() * 7, c: r() }));
 })();
+function runway(shape) {
+  const { length, width } = ship.gear, w = width / 2, flat = (a, b, l, r, c) => shape([[a, l, 0], [b, l, 0], [b, r, 0], [a, r, 0]], c);
+  for (let x = -5; x < length; x += 20) flat(x, Math.min(x + 20.3, length), -w, w, mix([104, 110, 114], Math.hypot(x - camera[0], camera[1])));
+  for (let x = 12; x < length - 8; x += 12) flat(x, x + 5, -width * 0.015, width * 0.015, "#eef1ee");
+  for (const end of [-2, length - 6]) for (let k = -3; k <= 3; k++) flat(end, end + 5, (k - 0.28) * w * 0.27, (k + 0.28) * w * 0.27, "#eef1ee");
+}
 function tree(t, far, shape, eye) {
   const [rx, ry] = [-eye.sa, eye.ca], w = t.h * 0.27, at = (s, z) => [t.x + rx * s, t.y + ry * s, -z];
   shape([at(-w * 0.12, 0), at(w * 0.12, 0), at(w * 0.12, t.h * 0.3), at(-w * 0.12, t.h * 0.3)], mix([92, 72, 52], far));
@@ -220,6 +234,12 @@ function airframe() { // the design's own shape, placed in the world
   const rings = [cutAt(nose, w * 0.6, -d * 0.25, -d * 0.7), cutAt(Math.min(0, nose * 0.4), w, 0, -d), cutAt(mid, w, 0, -d), cutAt(end, w * 0.3, 0.01, -d * 0.2)];
   for (let i = 0; i < 3; i++) for (let k = 0; k < 4; k++) add([rings[i][k], rings[i][(k + 1) % 4], rings[i + 1][(k + 1) % 4], rings[i + 1][k]], [214, 222, 226], { shade: k === 0 });
   add(rings[0], [70, 86, 98]);
+  const wheel = 0.022 * g["wing.span_m"], dark = [50, 58, 64];
+  for (const [x, y, z] of ship.gear.legs.slice(0, 3)) {
+    const ax = cg - x, hip = [ax, y * 0.35, -d * 0.7];
+    add([[hip[0] - 0.006, hip[1], hip[2]], [hip[0] + 0.012, hip[1], hip[2]], [ax + 0.006, y, -z + wheel], [ax - 0.006, y, -z + wheel]], [150, 160, 166]);
+    add(Array.from({ length: 10 }, (_, k) => [ax + Math.cos(k * 0.628) * wheel, y, -z + wheel + Math.sin(k * 0.628) * wheel]), dark);
+  }
   const pr = clamp(g["wing.span_m"] * 0.075, 0.05, 0.9), hub = -d * 0.45;
   for (const s of [0, Math.PI]) { const a = spinner + s; add([[nose - 0.01, 0, hub], [nose - 0.01, Math.cos(a - 0.16) * pr, hub + Math.sin(a - 0.16) * pr], [nose - 0.01, Math.cos(a + 0.16) * pr, hub + Math.sin(a + 0.16) * pr]], [40, 50, 60]); }
   return out;
@@ -227,9 +247,11 @@ function airframe() { // the design's own shape, placed in the world
 function dials() {
   $("speed").textContent = `${ship.speed.toFixed(0)} m/s`; $("height").textContent = `${Math.max(0, -ship.at[2]).toFixed(0)} m`;
   $("power").textContent = `${Math.round(stick.throttle * 100)}%`; $("hoops").textContent = `${hits} of ${hoops.length}`; $("clock").textContent = `${ship.time.toFixed(0)} s`;
-  const alarm = mode !== "flying" ? "" : ship.stalled > 0.5 ? "Stalled: nose down" : ship.time - cheer < (next === hoops.length ? 3 : 1.4) ? news : "";
+  const lift = ship.gear.lift.toFixed(0), go_ = !ship.flown && (stick.throttle < 0.95 ? (touchy ? "Push the throttle all the way up" : "Hold W for full power") : ship.speed < ship.gear.lift ? `Lift off at ${lift} m/s` : "Nose up");
+  const alarm = mode !== "flying" ? "" : go_ ? go_ : ship.ground ? (stick.throttle > 0.02 ? "Close the throttle to stop" : "Braking") : ship.stalled > 0.5 ? "Stalled: nose down" : ship.time - cheer < (next === hoops.length ? 3 : 1.4) ? news : "";
   if ($("alarm").textContent !== alarm) $("alarm").textContent = alarm;
 }
+const touchy = matchMedia("(pointer: coarse)").matches;
 let last = 0;
 function frame(now) {
   const dt = Math.min((now - last) / 1000, 0.05); last = now;
@@ -256,6 +278,11 @@ document.querySelectorAll("[data-wind]").forEach((b) => b.addEventListener("clic
   document.querySelectorAll("[data-wind]").forEach((o) => o.setAttribute("aria-pressed", o === b));
   if (mode === "paused") mode = "ready"; // new wind means a new flight
 }));
+document.querySelectorAll("[data-start]").forEach((b) => b.addEventListener("click", () => {
+  start = b.dataset.start;
+  document.querySelectorAll("[data-start]").forEach((o) => o.setAttribute("aria-pressed", o === b));
+  if (mode !== "loading") { reset(); card("Ready to fly", intro(), "Fly"); }
+}));
 const pad = $("stick"), knob = pad.firstElementChild;
 const drag = (e) => { const r = pad.getBoundingClientRect(), x = clamp((e.clientX - r.left) / r.width * 2 - 1, -1, 1), y = clamp(1 - (e.clientY - r.top) / r.height * 2, -1, 1); touch = { right: x, up: y }; knob.style.transform = `translate(${x * 42}px, ${-y * 42}px)`; };
 pad.addEventListener("pointerdown", (e) => { pad.setPointerCapture(e.pointerId); drag(e); });
@@ -273,7 +300,7 @@ $("file").addEventListener("change", async () => {
   try { prepare(design(JSON.parse(await f.text()))); } catch { trouble("That is not a design file", "Open a .json file saved from the checker or from a Claude chat."); }
 });
 $("examples").addEventListener("change", async (e) => { const name = e.target.value; e.target.value = ""; if (name) prepare(await (await fetch("examples/" + name)).json()); });
-for (const x of (await (await fetch("manifest.json")).json()).examples) $("examples").append(Object.assign(document.createElement("option"), { value: x.file, textContent: x.name }));
+for (const x of (await (await fetch("manifest.json")).json()).examples) $("examples").append(Object.assign(document.createElement("option"), { value: x.file, textContent: `${x.name}: ${x.label}` }));
 let first = null;
 const link = /^#design=([\w-]+)$/.exec(location.hash);
 try { first = design(JSON.parse(link ? decode(link[1]) : localStorage.getItem(STORE))); } catch { /* none, damaged, or a private window */ }
