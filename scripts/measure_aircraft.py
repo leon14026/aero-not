@@ -13,6 +13,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+import aerosandbox as asb  # noqa: E402
 import numpy as np  # noqa: E402
 
 from aeronot import physics, rules, spec  # noqa: E402
@@ -65,7 +66,8 @@ def compare(a):
     add("static_margin_pct", n["static_margin_solver_pct"], n["static_margin_low_pct"], sm, n["static_margin_high_pct"])
     # % of a target per degree -> per radian
     low, best, high = (math.degrees(x / 100 * rules.YAW_TARGET_PER_DEG) for x in physics.straighten(d, n))
-    add("yaw_stiffness_per_rad", best, low, best, high)
+    body = 1.3 * rules.BODY_FILL[1] * d["length_m"] * d["body_depth_m"] ** 2 / (n["wing_area_m2"] * d["wing.span_m"])
+    add("yaw_stiffness_per_rad", (best + body) / rules.FIN_LIFT[1] - body, low, best, high)
     lift = n["cl_max"] * area
     weak, strong = rules.max_lift_band(n["reynolds_stall"])
     add("cl_max", lift, lift * weak, lift, lift * strong)
@@ -74,6 +76,18 @@ def compare(a):
 
 NAMES = {"static_margin_pct": ("Pitch stability (static margin, % of chord)", 1), "yaw_stiffness_per_rad": ("Yaw stiffness, per radian", 3),
          "cl_max": ("Highest lift coefficient", 2), "lift_slope_per_rad": ("Lift gained with angle, per radian", 2)}
+
+
+# Aspect ratio, small plates low and high (per degree, Ananda 2015, figure 18c), full-size tails (per radian, NACA Report 711, figure 7)
+SURFACES = ((2, 0.052, 0.055, None), (3, 0.061, 0.065, 2.77), (4, 0.066, 0.070, 3.55), (5, 0.072, 0.076, 4.0))
+
+
+def surface_slope(ar):
+    """The solver's lift per degree for a rectangular surface."""
+    wing = asb.Wing(symmetric=True, xsecs=[asb.WingXSec([0, y, 0], chord=1, airfoil=asb.Airfoil("naca0006")) for y in (0, ar / 2)])
+    lift = [asb.VortexLatticeMethod(asb.Airplane(wings=[wing]), asb.OperatingPoint(velocity=10, alpha=a), spanwise_resolution=physics.SPANWISE,
+                                    chordwise_resolution=physics.CHORDWISE).run()["CL"] for a in (0, 4)]
+    return float(lift[1] - lift[0]) / 4
 
 
 def report(aircraft, naca):
@@ -102,9 +116,29 @@ def report(aircraft, naca):
             out += ["", f"On average Aeronaut is out by {statistics.mean(miss):+.1f} points, and never by more than {max(map(abs, miss)):.1f}. The report chose its "
                     "propeller number (0.65) to fit these same aircraft, so this checks our solver more than the propeller formula. The Navion, with and without its "
                     "propeller, is the independent check of that formula.", ""]
+        if key == "yaw_stiffness_per_rad":
+            out += ["### Small surfaces in wind tunnels", "",
+                    "Lift gained per degree by a plain rectangular surface the shape of a tail or fin.", "",
+                    "| Aspect ratio | Solver | Small plates, Reynolds number 60,000 to 160,000 | Measured / solver | Full-size tails (NACA) | Measured / solver |",
+                    "|---|---|---|---|---|---|"]
+            for ar, low, high, tail in SURFACES:
+                ours = surface_slope(ar)
+                full = f"{math.radians(tail):.4f} | {math.radians(tail) / ours:.2f}" if tail else "not given | "
+                out.append(f"| {ar} | {ours:.4f} | {low:.3f} to {high:.3f} | {low / ours:.2f} to {high / ours:.2f} | {full} |")
+            out += ["", "A finer grid does not change the solver's figure, so the difference is real air and not our set-up. We expected the opposite: that small, slow "
+                    "tails lose lift. They do not. The horizontal tail is left as the solver has it, because the two sources disagree about it.", ""]
     out += ["## The aircraft", ""]
     out += [f"- **{a['name']}:** {a['what']}. {a['caution']}" for a in aircraft]
-    out += ["", "## Tail angle for level flight", "",
+    out += ["", "## Why the Ultra Stick is less stable than we say", "",
+            "We do not know yet. Two explanations were tested, and neither holds:", "",
+            "- **Small tails losing lift at low speed.** They do not: see the table of small surfaces above.",
+            "- **The wing's lift acting further forward at low speed.** The solver puts it at 25% of chord. Five airfoils measured at the University of Illinois "
+            "(Clark Y, SD7037, E387, SD7062 and CG Ultimate, Reynolds numbers 200,000 to 500,000) put it at 22.7 to 25.5% over the whole flying range, 24.4 on average. "
+            "The thick symmetric one does drop to about 20 to 22% within a degree or two of zero lift. That fits the shape of NASA's curve, which is shallow there, "
+            "but not how low it is overall.", "",
+            "Still untested: the mount under the body in the tunnel, the wide square body slowing the air at the tail, and the assumed balance point. So the low end of the "
+            "pitch stability range stays where it was.", "",
+            "## Tail angle for level flight", "",
             "On the Navion, with the tail set 5 degrees nose down, the measured nose-up push matches ours at the same lift to within what 2 degrees "
             "of tail angle would do. That is the range the trim check uses. It is one aircraft, so the range is still marked ASSUMED.", "",
             "## Sources", "",
@@ -116,6 +150,10 @@ def report(aircraft, naca):
             "[NASA](https://ntrs.nasa.gov/citations/20120014506), 2012. Figures 6 and 7.",
             "- Ultra Stick 120, the rest: NASA Langley tunnel tests of the University of Minnesota's FASER aircraft. Geometry and values as collected by the "
             "[da3Dalus](https://github.com/szymansk/da3dalus) project (Apache-2.0).",
+            "- Small plates: G. Ananda, P. Sukumar and M. Selig, [*Measured aerodynamic characteristics of wings at low Reynolds numbers*]"
+            "(https://m-selig.web.engr.illinois.edu/pubs/AnandaSukumarSelig-2015-AeroSciTech-LowReWings.pdf), 2015. Read off figure 18.",
+            "- Airfoil moments: M. Selig and colleagues, [UIUC Low-Speed Airfoil Tests, volume 3](https://m-selig.ae.illinois.edu/uiuc_lsat.html). The data files have their own "
+            "licence and are not stored here.",
             "- Cessna 172: [published stability values](https://de3mirror.flightgear.org/fgdata/fgdata_2020_3/Aircraft-uiuc/models/cessna172/linear.html)", ""]
     return "\n".join(out)
 
@@ -125,9 +163,8 @@ NOTES = {
                          "Aeronaut takes them off, then allows 7.5 points less and 3.5 more. The low end is set by the Ultra Stick, the only small aircraft here, which is "
                          "less stable than the formulas say, and by the Navion in a climb. The high end is set by the Cessna. If the body or propeller is not given, "
                          "the range is wider.",
-    "yaw_stiffness_per_rad": "This comparison found a fault. The fin always stood at the height of the wing, even when the tail sat higher or lower. "
-                             "A fin standing on its tail works harder, because the tail stops air slipping round its lower edge. With the fin moved onto the tail, "
-                             "it still needs 1.08 to 1.28 times the solver's force to match. The range now goes up to 1.3. The best guess is left alone, so it leans cautious.",
+    "yaw_stiffness_per_rad": "All three fins pull harder than the solver says, by 1.08 to 1.28 times. Small surfaces in wind tunnels do the same (next table), so the "
+                             "best guess is now 1.15 times the solver, with a range of 0.88 to 1.3.",
     "cl_max": "Real wings gave less lift than the best guess, so the low end of the range moved down (0.94 to 0.90 of the usual 90% rule). "
               "The Navion's own airfoils are not in our library, so its row is the weaker one.",
     "lift_slope_per_rad": "No range is used for this one. The body and gaps cost the full-size aircraft about a tenth, which matters little to the checks that use it.",

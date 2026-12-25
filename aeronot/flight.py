@@ -66,7 +66,7 @@ def model(d, n):
         flown.update({"fin.height_m": math.sqrt(1.4 * area), "fin.chord_m": math.sqrt(area / 1.4), "fin.x_m": d["tail.x_m"]})
         guesses.insert(0, "a fin, because this design has none" if d["fin.height_m"] == 0 else "the fin, because none was given")
     k = {name: float(v) for name, v in derivatives(flown, alpha, trim).items()}
-    fin = k["Cn_beta"]
+    fin = k["Cn_beta"] = k["Cn_beta"] * rules.FIN_LIFT[1]  # real fins pull harder than the solver says
     if d["length_m"] and d["body_depth_m"]:  # the body works against the fin
         k["Cn_beta"] -= 1.3 * rules.BODY_FILL[1] * d["length_m"] * d["body_depth_m"] ** 2 / (s * b)
     length = d["length_m"] or d["tail.x_m"] + d["tail.chord_m"] + d["wing.root_chord_m"]

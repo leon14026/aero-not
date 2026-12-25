@@ -172,8 +172,8 @@ def straighten(d, n):
     fin = _run(d, 0, 0, slip=SLIP_DEG)[0][3] / SLIP_DEG
     body = [math.radians(1.3 * fill * d["length_m"] * d["body_depth_m"] ** 2 / (n["wing_area_m2"] * d["wing.span_m"]))
             for fill in rules.BODY_FILL]
-    weak, strong = sorted(fin * f for f in rules.FIN_LIFT)
-    return tuple(x / rules.YAW_TARGET_PER_DEG * 100 for x in (weak - body[2], fin - body[1], strong - body[0]))
+    weak, middle, strong = sorted(fin * f for f in rules.FIN_LIFT)
+    return tuple(x / rules.YAW_TARGET_PER_DEG * 100 for x in (weak - body[2], middle - body[1], strong - body[0]))
 
 
 def loads(d, n):
