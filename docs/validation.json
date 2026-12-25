@@ -1,0 +1,32 @@
+{
+ "measured_over_model": {
+  "max_lift": {
+   "below": {
+    "runs": 9,
+    "low": 0.76,
+    "middle": 0.932,
+    "high": 0.953
+   },
+   "above": {
+    "runs": 24,
+    "low": 0.907,
+    "middle": 0.966,
+    "high": 1.051
+   }
+  },
+  "friction_drag": {
+   "below": {
+    "points": 47,
+    "low": 0.962,
+    "middle": 1.203,
+    "high": 1.425
+   },
+   "above": {
+    "points": 129,
+    "low": 0.98,
+    "middle": 1.103,
+    "high": 1.203
+   }
+  }
+ }
+}

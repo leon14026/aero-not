@@ -80,6 +80,35 @@ def test_solution_really_is_level_and_balanced():
     assert abs(cl / n["cl_cruise"] - 1) < 0.03 and abs(cm) < 0.01
 
 
+# --- The error ranges ---
+
+@pytest.mark.parametrize("measured,used", [("max_lift", rules.AIRFOIL_LIFT), ("friction_drag", rules.AIRFOIL_DRAG)])
+def test_ranges_cover_what_was_measured(measured, used):
+    found = json.loads((ROOT / "docs/validation.json").read_text())["measured_over_model"][measured]
+    for side in ("below", "above"):
+        low, high = used[side]
+        assert low <= found[side]["low"] and high >= found[side]["high"]
+
+
+def test_lift_range_covers_nasa_stall_too():
+    """An airfoil test that was not used to set the range."""
+    t = ladson()
+    measured = t[t[:, 0] < 17.5][:, 1].max()
+    low, high = rules.AIRFOIL_LIFT["above"]
+    assert low <= measured / physics.clmax_2d("naca0012", 6e6) <= high
+
+
+def test_ranges_widen_smoothly_for_small_slow_wings():
+    widths = [high - low for low, high in (rules.max_lift_band(re) for re in range(80_000, 300_000, 5_000))]
+    assert widths == sorted(widths, reverse=True) and widths[0] > 1.5 * widths[-1]
+    assert max(a - b for a, b in zip(widths, widths[1:])) < 0.05
+
+
+def test_drag_parts_add_up():
+    n = physics.analyse(design())
+    assert abs(n["drag_induced_n"] + n["drag_friction_n"] + n["drag_body_n"] - n["drag_n"]) < 1e-9
+
+
 # --- The verdict rules ---
 
 @pytest.mark.parametrize("low,high,lo,hi,want", [

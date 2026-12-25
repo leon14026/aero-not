@@ -38,7 +38,7 @@ def render(r):
     if r["defaults"]:
         out += [f"Defaults used: {', '.join(r['defaults'])}.", ""]
     out += ["Not checked: " + "; ".join(r["not_checked"]) + ".", "",
-            "The likely ranges are engineering estimates, not measured error. Early design use only, not a flight clearance.",
+            "The ranges for airfoil lift and drag come from wind tunnel tests (docs/VALIDATION.md); the rest are engineering estimates. Early design use only, not a flight clearance.",
             "", f"Fingerprint {r['fingerprint']} | " + ", ".join(f"{k} {v}" for k, v in r["versions"].items())]
     return "\n".join(out)
 

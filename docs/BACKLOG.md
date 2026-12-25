@@ -10,7 +10,7 @@ Short sprints. Each one ends with something usable.
 - [x] Instructions for Claude in `CLAUDE.md`
 - [x] Tests against NASA tunnel data and a hand calculation
 
-## Sprint 2: the web page (0.2, this version)
+## Sprint 2: the web page (0.2, done)
 
 - [x] Same engine in the browser through Pyodide, no graphics card needed
 - [x] Form, verdict, and a 3D view of the aircraft
@@ -18,11 +18,17 @@ Short sprints. Each one ends with something usable.
 - [x] Share a design as a link
 - [ ] Owner: try it on his own laptop and phone
 
-## Sprint 3: measured error ranges
+## Sprint 3: measured error ranges (0.3, this version)
 
-- [ ] Low-speed airfoil tunnel data (Reynolds number 100,000 to 500,000)
-- [ ] Whole-wing and whole-aircraft tunnel data
-- [ ] Replace every range marked ASSUMED in `aeronot/rules.py`
+- [x] Low-speed airfoil tunnel data: nine airfoils, Reynolds number 100,000 to 460,000
+- [x] Ranges for airfoil lift and drag that depend on Reynolds number
+- [x] Extra scrollbar on wide screens removed
+
+## Next: the ranges still marked ASSUMED
+
+- [ ] Whole-wing tunnel data (maximum lift and induced drag)
+- [ ] Whole-aircraft data (stability and trim)
+- [ ] Rough or home-built wing surfaces
 
 ## Later
 
