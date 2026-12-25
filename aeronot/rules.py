@@ -68,11 +68,13 @@ RE_LOW, RE_HIGH = 1.25e5, 1.5e5    # below the first use BELOW, above the second
 AIRFOIL_LIFT = {"below": (0.75, 1.06), "above": (0.90, 1.06)}
 AIRFOIL_DRAG = {"below": (0.90, 1.45), "above": (0.95, 1.25)}
 WING_CLMAX_FACTOR = 0.9            # a finite wing stalls before its airfoil does (textbook)
-WING_LIFT = (0.94, 1.05)           # ASSUMED: how far a real wing strays from that factor
+WING_LIFT = (0.90, 1.05)           # how far a real wing strays from that factor. Low end MEASURED (docs/WHOLE_AIRCRAFT.md), high end ASSUMED
 INDUCED_DRAG = (0.95, 1.10)        # ASSUMED
 BODY_DRAG = (0.80, 1.30)           # ASSUMED: the user's own drag area is rarely exact
-SM_LOW_PTS, SM_HIGH_PTS = -8.0, 3.0  # ASSUMED. Fuselage and propeller usually reduce stability
-TRIM_BAND_DEG = 2.0                # ASSUMED
+# MEASURED on three whole aircraft (docs/WHOLE_AIRCRAFT.md): 4 to 14 points of chord less stable than wing and tail alone.
+# So the range runs from no loss at all (a slim body, no propeller wash) to 15 points.
+SM_SHIFT_PTS, SM_BAND_PTS = -7.5, 7.5  # added to the solver's static margin, then the range either side
+TRIM_BAND_DEG = 2.0                # ASSUMED. One aircraft checked, within 2 (docs/WHOLE_AIRCRAFT.md)
 # How spread out the weight is: pitch radius of gyration / half the length (low, best, high).
 # From published values: Cessna 172 0.31, Ultra Stick 25e 0.40 to 0.52, Ultra Stick 120 0.56.
 GYRATION = (0.30, 0.42, 0.56)
@@ -82,7 +84,7 @@ PITCH_DAMPING = (0.5, 1.1)         # flight tests of the Ultra Stick 25e found a
 
 # The body pushes the nose the wrong way in a sideslip (Raymer, equation 16.50: 1.3 x volume / (wing area x span)).
 BODY_FILL = (0.30, 0.42, 0.60)     # ASSUMED: body volume / (length x depth squared)
-FIN_LIFT = (0.80, 1.15)            # ASSUMED: rudder gap, body wake and sidewash
+FIN_LIFT = (0.80, 1.30)            # high end MEASURED (docs/WHOLE_AIRCRAFT.md), low end ASSUMED: rudder gap and body wake
 
 
 def blend(band, reynolds):

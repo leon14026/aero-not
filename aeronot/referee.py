@@ -98,7 +98,7 @@ def check(d):
     add("gust", f"Lift left in a {lim['gust_ms']:g} m/s upward gust", "x",
         g * lift_low, g, g * lift_high)
     sm = n["static_margin_pct"]
-    add("stability", "Pitch stability (static margin)", "% chord", sm + rules.SM_LOW_PTS, sm, sm + rules.SM_HIGH_PTS)
+    add("stability", "Pitch stability (static margin)", "% chord", sm - rules.SM_BAND_PTS, sm, sm + rules.SM_BAND_PTS)
     t = n["tail_trim_deg"]
     add("trim", "Tail angle change to fly level", "deg", t - rules.TRIM_BAND_DEG, t, t + rules.TRIM_BAND_DEG,
         note="" if n["drag_n"] == n["drag_n"] else  # NaN: no steady flight to work out drag for

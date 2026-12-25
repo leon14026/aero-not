@@ -97,13 +97,15 @@ def model(d, n):
     if thrust is None:
         thrust = 3 * total * q
         guesses.append("the motor, sized at three times cruise drag")
+    looser = -rules.SM_SHIFT_PTS / 100 * math.degrees(per_angle[0])
     return {
         "name": d["name"], "mass": d["mass_kg"], "gravity": physics.G, "density": n["air_density_kg_m3"],
         "area": s, "chord": c, "span": b, "inertia": [roll, pitch, roll + pitch],
         "cruise_speed": d["cruise_speed_ms"], "stall_speed": n["stall_speed_ms"],
         "alpha": math.radians(alpha), "trim": trim, "thrust": thrust, "thrust_curve": curve, "throttle": min(1.0, total * q / thrust),
         "CL_0": base[0] + per_tail[0] * trim, "CL_alpha": math.degrees(per_angle[0]), "CL_max": n["cl_max"],
-        "Cm_0": base[1] + per_tail[1] * trim, "Cm_alpha": math.degrees(per_angle[1]),
+        # The body and propeller make it less stable than the solver says. The change is made about the cruise angle, so it stays level.
+        "Cm_0": base[1] + per_tail[1] * trim - looser * math.radians(alpha), "Cm_alpha": math.degrees(per_angle[1]) + looser,
         "CD_0": max(total - per_lift * lift ** 2, 0.008), "CD_lift": per_lift,
         # Full stick each way: nose up, roll right, nose right.
         "CL_elevator": -ELEVATOR_DEG * per_tail[0], "Cm_elevator": -ELEVATOR_DEG * per_tail[1],
@@ -112,5 +114,5 @@ def model(d, n):
         "shape": {**{key: d[key] for key in ("wing.span_m", "wing.root_chord_m", "wing.tip_chord_m", "wing.sweep_deg",
                                              "wing.dihedral_deg", "tail.span_m", "tail.chord_m", "tail.x_m", "tail.z_m", "cg_x_m")},
                   **{key: flown[key] for key in ("fin.height_m", "fin.chord_m", "fin.x_m")},
-                  "length_m": length, "body_depth_m": d["body_depth_m"] or 0.1 * length},
+                  "fin.z_m": physics.fin_base(flown), "length_m": length, "body_depth_m": d["body_depth_m"] or 0.1 * length},
     }

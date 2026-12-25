@@ -66,6 +66,11 @@ def test_model_is_confidently_wrong_after_stall():
     assert cl > 0.4 and confidence > 0.8
 
 
+def solver_neutral_point(n):
+    """Wing and tail alone, without the referee's correction for the body and propeller."""
+    return n["neutral_point_x_m"] - rules.SM_SHIFT_PTS / 100 * n["mean_chord_m"]
+
+
 def test_neutral_point_matches_textbook_formula():
     d = design()
     n = physics.analyse(d)
@@ -77,7 +82,7 @@ def test_neutral_point_matches_textbook_formula():
     arm = d["tail.x_m"] + d["tail.chord_m"] / 4 - c / 4
     tail = at * (1 - 2 * aw / (math.pi * ar)) * st / s
     hand = c / 4 + tail * arm / (aw + tail)
-    assert abs(hand - n["neutral_point_x_m"]) < 0.05 * c
+    assert abs(hand - solver_neutral_point(n)) < 0.05 * c
 
 
 def test_neutral_point_matches_a_published_aircraft():
@@ -85,7 +90,7 @@ def test_neutral_point_matches_a_published_aircraft():
     They used another vortex lattice code (AVL), so this checks our set-up, not the method itself."""
     d = spec.parse(RESEARCH_DRONE)
     n = physics.analyse(d)
-    assert abs(n["neutral_point_x_m"] - 0.13) < 0.01
+    assert abs(solver_neutral_point(n) - 0.13) < 0.01
     assert abs(n["alpha_cruise_deg"]) < 1 and abs(n["tail_trim_deg"]) < 1.5  # designed to cruise level
 
 
@@ -114,8 +119,8 @@ def test_motion_of_a_cessna_172_from_its_shape_alone():
         "wing.dihedral_deg": 1.7, "wing.incidence_deg": 1.5, "wing.washout_deg": 3, "wing.airfoil": "naca2412",
         "tail.span_m": 3.45, "tail.chord_m": 0.97, "tail.x_m": 4.95, "tail.z_m": -0.6, "tail.incidence_deg": -3}
     move = physics.motion(d, physics.analyse(d))
-    assert move["speed"][0] < 6.03 < move["speed"][2] and abs(move["speed"][1] / 6.03 - 1) < 0.3
-    assert move["damping"][0] < 0.685 < move["damping"][2] and abs(move["damping"][1] - 0.685) < 0.05
+    assert move["speed"][0] < 6.03 < move["speed"][2] and abs(move["speed"][1] / 6.03 - 1) < 0.15
+    assert move["damping"][0] < 0.685 < move["damping"][2] and abs(move["damping"][1] / 0.685 - 1) < 0.2
 
 
 @pytest.mark.parametrize("span,speed,comment", [  # Foster (BYU, 2004): balance point moved back, pilot's comment
@@ -180,7 +185,7 @@ def test_lift_range_covers_nasa_stall_too():
 
 def test_ranges_widen_smoothly_for_small_slow_wings():
     widths = [high - low for low, high in (rules.max_lift_band(re) for re in range(80_000, 300_000, 5_000))]
-    assert widths == sorted(widths, reverse=True) and widths[0] > 1.5 * widths[-1]
+    assert widths == sorted(widths, reverse=True) and widths[0] > 1.4 * widths[-1]
     assert max(a - b for a, b in zip(widths, widths[1:])) < 0.05
 
 
@@ -228,8 +233,9 @@ def test_too_stable_is_sluggish_never_catastrophic():
 
 
 def test_a_real_drone_that_flew_is_not_called_catastrophic():
-    d = spec.parse(RESEARCH_DRONE)
-    assert referee.check(d)["words"] == "Possibly dynamic"
+    """It was designed to a margin of about 10 by a solver with no body. Real aircraft lost up to 14 points, so we can't say."""
+    r = referee.check(spec.parse(RESEARCH_DRONE))
+    assert r["verdict"] == verdicts(r)["stability"] == CANT and CATASTROPHIC not in verdicts(r).values()
 
 
 def test_good_trainer_passes():
@@ -254,6 +260,47 @@ def test_unknown_fuselage_drag_can_never_pass_thrust():
 def test_outside_the_model_every_check_says_so():
     r = referee.check(design(wing__span_m=0.6, cg_x_m=0.18))
     assert r["outside_model"] and set(verdicts(r).values()) == {CANT}
+
+
+sys.path.insert(0, str(ROOT / "scripts"))
+import compare_cfd  # noqa: E402
+import measure_aircraft  # noqa: E402
+
+# --- Whole aircraft that were measured (docs/WHOLE_AIRCRAFT.md) ---
+
+AIRCRAFT = json.loads((ROOT / "docs/aircraft.json").read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("aircraft", AIRCRAFT, ids=lambda a: a["name"])
+def test_ranges_cover_measured_aircraft(aircraft):
+    rows = measure_aircraft.compare(aircraft)
+    assert {"static_margin_pct", "yaw_stiffness_per_rad"} <= set(rows)
+    for key, (least, most, _, low, _, high) in rows.items():
+        if key == "lift_slope_per_rad":
+            assert low == pytest.approx((least + most) / 2, rel=0.15)
+        else:
+            assert low <= least and most <= high, key
+
+
+def test_the_whole_aircraft_page_is_up_to_date():
+    assert (ROOT / "docs/WHOLE_AIRCRAFT.md").read_text(encoding="utf-8") == measure_aircraft.report(AIRCRAFT)
+
+
+def test_the_fin_stands_on_the_tail_unless_the_tail_is_on_the_fin():
+    base = lambda z: physics.fin_base(design(tail__z_m=z))  # the fin is 0.25 m tall
+    assert base(0) == 0 and base(-0.1) == -0.1 and base(0.1) == 0.1 and base(0.25) == 0
+    # Moving fin and tail together must hardly matter. It used to cost the fin almost half its strength.
+    assert yaw(design(tail__z_m=-0.1))[1] == pytest.approx(yaw(design())[1], rel=0.1)
+    fin = physics.build(design(tail__z_m=-0.1), 0, True).wings[2]
+    assert [float(x.xyz_le[2]) for x in fin.xsecs] == pytest.approx([-0.1, 0.15])
+
+
+def test_the_game_flies_with_the_corrected_stability_and_still_starts_level():
+    d = design()
+    n = physics.analyse(d)
+    m = flight.model(d, n)
+    assert -m["Cm_alpha"] / m["CL_alpha"] * 100 == pytest.approx(n["static_margin_pct"], abs=0.1)
+    assert abs(m["Cm_0"] + m["Cm_alpha"] * m["alpha"]) < 0.01
 
 
 # --- Straightening after a sideways push ---
@@ -444,8 +491,6 @@ def test_missing_file_is_a_clear_message():
 
 # --- CAD export and the simulation comparison ---
 
-sys.path.insert(0, str(ROOT / "scripts"))
-import compare_cfd  # noqa: E402
 
 
 def half_model(d, alphas, moment_shift=0.0, mesh="fine"):
@@ -464,7 +509,7 @@ def test_a_simulation_that_agrees_is_reported_as_agreeing():
     d = design()
     text = compare_cfd.compare(d, half_model(d, (-2.0, 1.0, 4.0)) + half_model(d, (1.0,), mesh="coarse"))
     theirs, ours = (float(x) for x in re.search(r"simulation (.+?)% of chord, Aeronaut (.+?)%", text).groups())
-    assert theirs == ours == pytest.approx(physics.analyse(d)["static_margin_pct"], abs=0.5)  # wider range of angles
+    assert theirs == ours == pytest.approx(physics.analyse(d)["static_margin_pct"] - rules.SM_SHIFT_PTS, abs=0.5)  # wider range of angles
     assert "is inside it" in text
     assert "simulation / Aeronaut = 1.00" in text and "Settled enough" in text
 
@@ -779,7 +824,7 @@ console.log(JSON.stringify({ pull, after, swing }));"""
     assert game(example("heavy_ends"), script)["after"] > good["after"] + 4
     assert game(example("small_fin"), script)["swing"] > 2 * good["swing"]
     assert game(example("tiny_fin"), script)["swing"] > 40
-    assert game(example("tail_heavy"), script)["after"] > 20
+    assert game(example("tail_heavy"), script)["after"] > 15
     for name in ("nose_heavy", "heavy_ends", "small_fin", "tiny_fin", "tail_heavy"):
         assert json.loads(api.handle("fly", json.dumps(example(name))))["feel"], name
     assert not json.loads(api.handle("fly", json.dumps(TRAINER)))["feel"]

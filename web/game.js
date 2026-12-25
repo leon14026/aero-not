@@ -228,8 +228,8 @@ function airframe() { // the design's own shape, placed in the world
   }
   const th = g["tail.span_m"] / 2, tx = g["tail.x_m"], tc = g["tail.chord_m"], tz = g["tail.z_m"];
   for (const s of [-1, 1]) add([[tx, 0, tz], [tx, s * th, tz], [tx + tc, s * th, tz], [tx + tc, 0, tz]], white, { shade: true });
-  const fx = g["fin.x_m"], fc = g["fin.chord_m"], fh = g["fin.height_m"];
-  add([[fx, 0, 0], [fx + fc * 0.25, 0, fh], [fx + fc, 0, fh], [fx + fc, 0, 0]], red);
+  const fx = g["fin.x_m"], fc = g["fin.chord_m"], fz = g["fin.z_m"], fh = fz + g["fin.height_m"];
+  add([[fx, 0, fz], [fx + fc * 0.25, 0, fh], [fx + fc, 0, fh], [fx + fc, 0, fz]], red);
   const end = Math.max(tx + tc, fx + fc), nose = end - g.length_m, d = g.body_depth_m, w = d * 0.36, mid = root * 0.9;
   const cutAt = (x, dy, top, low) => [[x, -dy, top], [x, dy, top], [x, dy, low], [x, -dy, low]];
   const rings = [cutAt(nose, w * 0.6, -d * 0.25, -d * 0.7), cutAt(Math.min(0, nose * 0.4), w, 0, -d), cutAt(mid, w, 0, -d), cutAt(end, w * 0.3, 0.01, -d * 0.2)];

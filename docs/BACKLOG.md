@@ -98,7 +98,7 @@ Short sprints. Each one ends with something usable.
 - [x] Where the wing stalls first, and how close each part is at any speed
 - [x] Airfoil curves at the design's own Reynolds numbers, with what tunnel tests found
 
-## Sprint 17: motor, propeller, battery (0.13, this version)
+## Sprint 17: motor, propeller, battery (0.13, done)
 
 - [x] Thrust at any speed from the propeller, motor and battery, used by the thrust check and the game
 - [x] Flight time, distance and top speed, with ranges
@@ -107,10 +107,18 @@ Short sprints. Each one ends with something usable.
 - [ ] Propellers over 14 inch, and three blades
 - [ ] Offline CFD to correct body drag and the join between wing and body
 
-## Next: the ranges still marked ASSUMED
+## Sprint 18: whole aircraft (0.14, this version)
 
-- [ ] Whole-wing tunnel data (maximum lift and induced drag)
-- [ ] Whole-aircraft data (stability and trim)
+- [x] Compared with three measured aircraft: Ultra Stick 120, Navion and Cessna 172 (docs/WHOLE_AIRCRAFT.md)
+- [x] Pitch stability now allows for the body and propeller. Many more designs get Can't say: 43% of 300 random ones, up from 11%
+- [x] The fin stands on the tail instead of at the wing's height, which had cost it up to half its strength
+- [x] Low end of maximum lift lowered to fit measured wings
+
+## Next: make the ranges narrower again, with evidence
+
+- [ ] Split the stability loss into body and propeller, using their sizes. The Navion lost 4 points with no propeller and 14 at high power
+- [ ] More measured aircraft, above all small ones with slim bodies
+- [ ] Trim (one aircraft so far) and induced drag
 - [ ] Rough or home-built wing surfaces
 
 ## Later

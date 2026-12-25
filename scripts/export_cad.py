@@ -59,8 +59,9 @@ def aircraft(d):
         whole = right.fuse(right.mirror("XZ")).clean()
         parts.add(cq.Workplane(obj=whole), name=name)
     if d["fin.height_m"]:
+        base = physics.fin_base(d)
         fin = cq.Solid.makeLoft([section("naca0010", d["fin.chord_m"], 0, d["fin.x_m"], 0, z, upright=True)
-                                 for z in (0, d["fin.height_m"])], True)
+                                 for z in (base, base + d["fin.height_m"])], True)
         parts.add(cq.Workplane(obj=fin), name="fin")
     return parts
 
