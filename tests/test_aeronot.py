@@ -468,6 +468,100 @@ def test_exported_solids_match_the_solver_shape(tmp_path):
     assert len(air) == 1 and air[0].isValid() and len(air[0].Faces()) == 12
 
 
+# --- Reading a 3D model ---
+
+import base64  # noqa: E402
+import from_model  # noqa: E402
+
+
+def loft(airfoil, root, tip, upright=False, mirror=False):
+    """A closed solid between two airfoil sections, each (x, y, z, chord, twist), as triangles in mm."""
+    c = physics.airfoil(airfoil).coordinates
+    rings = []
+    for x, y, z, chord, twist in (root, tip):
+        a = math.radians(twist)
+        u, v = c[:, 0] * chord, c[:, 1] * chord
+        along, up = u * math.cos(a) + v * math.sin(a), -u * math.sin(a) + v * math.cos(a)
+        flat = np.zeros(len(c))
+        rings.append(np.stack([x + along, up, z + flat] if upright else [x + along, y + flat, z + up], 1) * 1000)
+    (p, q), n = rings, len(c)
+    k = (np.arange(n) + 1) % n
+    t = [np.stack([p, q, q[k]], 1), np.stack([p, q[k], p[k]], 1),
+         np.stack([np.repeat(p.mean(0)[None], n, 0), p, p[k]], 1), np.stack([np.repeat(q.mean(0)[None], n, 0), q[k], q], 1)]
+    t = np.concatenate(t)
+    return (t * [1, -1, 1])[:, ::-1] if mirror else t
+
+
+def box(low, high):
+    corners = np.array([[(low, high)[(i >> a) & 1][a] for a in range(3)] for i in range(8)], float)
+    faces = [(0, 2, 3, 1), (4, 5, 7, 6), (0, 1, 5, 4), (2, 6, 7, 3), (0, 4, 6, 2), (1, 3, 7, 5)]
+    return np.array([corners[[f[0], f[i], f[i + 1]]] for f in faces for i in (1, 2)])
+
+
+def model_file(path, parts, matrix=np.eye(4)):
+    b64 = lambda a, t: base64.b64encode(a.astype(t).tobytes()).decode()
+    data = {"up": "z", "bodies": [], "shapes": {}}
+    for name, grams, t in parts:
+        data["bodies"].append({"id": f"main.asm#{name}", "shape": name, "grams": grams, "matrix": matrix.ravel().tolist()})
+        data["shapes"][name] = {"positions": b64(t.reshape(-1, 3), "<f4"), "indices": b64(np.arange(len(t) * 3), "<u4")}
+    path.write_text(json.dumps(data))
+    return path
+
+
+def swept_model():
+    tip = (0.9 * math.tan(math.radians(10)), 0.9, 0.9 * math.tan(math.radians(4)), 0.15, 0.5)
+    halves = [("wing_right", 200, loft("sd7037", (0, 0, 0, 0.25, 2.5), tip)),
+              ("wing_left", 200, loft("sd7037", (0, 0, 0, 0.25, 2.5), tip, mirror=True))]
+    tail = np.concatenate([loft("naca0010", (0.8, 0, 0.05, 0.14, -1.5), (0.8, 0.28, 0.05, 0.14, -1.5), mirror=m) for m in (False, True)])
+    fin = loft("naca0010", (0.78, 0, 0, 0.2, 0), (0.82, 0, 0.22, 0.12, 0), upright=True)
+    return halves + [("tail", 50, tail), ("fin", 20, fin), ("body", 630, box((-250, -40, -110), (950, 40, 0)))]
+
+
+FACING = {"back along x": np.eye(3), "nose towards -y": np.array([[0, -1, 0], [1, 0, 0], [0, 0, 1]]),
+          "nose towards +x": np.diag([-1, -1, 1])}
+
+
+@pytest.mark.parametrize("facing", FACING)
+def test_a_model_is_measured_whichever_way_it_faces(tmp_path, facing):
+    m = np.eye(4)
+    m[:3, :3], m[:3, 3] = FACING[facing], (400, -300, 120)
+    d, notes = from_model.design(from_model.read(model_file(tmp_path / "m.json", swept_model(), m)), 15)
+    assert d["wing"]["airfoil"] == "sd7037" and d["tail"]["airfoil"] in ("naca0010", "n0010")
+    want = {"span_m": 1.8, "root_chord_m": 0.25, "tip_chord_m": 0.15, "incidence_deg": 2.5, "washout_deg": 2, "sweep_deg": 10, "dihedral_deg": 4}
+    for k, v in want.items():
+        assert d["wing"][k] == pytest.approx(v, abs=0.15 if k.endswith("deg") else 0.003), k
+    assert d["tail"]["x_m"] == pytest.approx(0.8, abs=0.002) and d["tail"]["z_m"] == pytest.approx(0.05, abs=0.002)
+    assert d["fin"]["height_m"] == pytest.approx(0.22, abs=0.002) and d["fin"]["chord_m"] == pytest.approx(0.16, abs=0.003)
+    assert d["mass_kg"] == pytest.approx(1.1) and d["body_depth_m"] == pytest.approx(0.11, abs=0.001)
+    assert "mass_kg" in d["assumed"] and "wing.airfoil" not in d["assumed"]
+    referee.check(spec.parse(d))
+
+
+def test_weights_match_a_hand_calculation():
+    parts = [("a", 2.0, box((0, 0, 0), (1, 0.2, 0.4)), True), ("b", 1.0, box((2, 0, 0), (2.2, 0.2, 0.4)), True)]
+    kg, centre, inertia = from_model.weights(parts)
+    x = (2 * 0.5 + 1 * 2.1) / 3
+    own = 2 / 12 * (1 + 0.16) + 1 / 12 * (0.04 + 0.16)
+    assert kg == 3 and centre[0] == pytest.approx(x)
+    assert inertia == pytest.approx(own + 2 * (x - 0.5) ** 2 + (2.1 - x) ** 2)
+
+
+def test_an_unknown_airfoil_is_marked_as_a_guess(tmp_path):
+    odd = [(n, g, t * [1, 1, 1.6] if n.startswith("wing") else t) for n, g, t in swept_model()]
+    d, notes = from_model.design(from_model.read(model_file(tmp_path / "m.json", odd)), 15)
+    assert "wing.airfoil" in d["assumed"] and "no close match" in notes[0]
+
+
+def test_a_model_without_the_right_part_names_says_what_to_rename(tmp_path):
+    parts = [("main_plane" if n.startswith("wing") else n, g, t) for n, g, t in swept_model()]
+    with pytest.raises(SystemExit) as e:
+        from_model.main([str(model_file(tmp_path / "m.json", parts)), str(tmp_path / "o"), "--speed", "15"])
+    assert "No part called 'wing'" in str(e.value) and "main_plane" in str(e.value)
+    with pytest.raises(SystemExit) as e:
+        from_model.main([str(ROOT / "examples/trainer.json"), str(tmp_path / "o"), "--speed", "15"])
+    assert "not a 3D Builds export" in str(e.value)
+
+
 # --- The web page ---
 
 def test_page_and_command_line_agree():

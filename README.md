@@ -55,10 +55,11 @@ python -m http.server -d dist 8000
 
 ## Take a design further
 
-- **3D modelling:** `python scripts/export_cad.py examples/trainer.json out` writes a STEP file of the wing, tail and fin for any CAD program. In a Claude chat with 3D Builds, ask Claude to bring the design in. Weight, balance point and pitch inertia from the finished model can go back into the design file, in place of guesses.
+- **Model it in 3D, then check it:** design an aircraft with Claude's 3D Builds, then ask Claude to check it with this repository. `scripts/from_model.py` measures the wing, tail and fin, recognises the airfoil, adds up the weights, and runs the check. The wing and tail need straight edges, and the parts need the names `wing`, `tail`, `fin` and `body`.
+- **Check it, then model it:** `python scripts/export_cad.py examples/trainer.json out` writes a STEP file of the wing, tail and fin for any CAD program.
 - **Second opinion:** [docs/ANSYS.md](docs/ANSYS.md) is a step-by-step benchmark against Ansys Fluent.
 
-Both need `pip install -r requirements-cad.txt`.
+The STEP and Ansys files need `pip install -r requirements-cad.txt`.
 
 ## What it checks
 

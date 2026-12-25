@@ -50,6 +50,12 @@ Short sprints. Each one ends with something usable.
 - [ ] Owner: check the Ansys licence, run the four cases, correct the guide
 - [ ] CI does not run the CAD tests, because the CAD package is large
 
+## Sprint 8: from a 3D model to a label
+
+- [x] `scripts/from_model.py`: measure a 3D Builds model, recognise the airfoil, add up the weights, run the check
+- [x] Tested on models facing three ways, with sweep, twist, taper and split wings
+- [ ] Read STEP and STL files from other CAD programs (they carry no weights)
+
 ## Next: the ranges still marked ASSUMED
 
 - [ ] Whole-wing tunnel data (maximum lift and induced drag)

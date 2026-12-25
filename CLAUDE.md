@@ -30,7 +30,15 @@ Rules for this job:
 
 - Out: `pip install -r requirements-cad.txt`, then `python scripts/export_cad.py designs/<name>.json out`. Bring `<name>-aircraft.step` into the 3D tool. It holds the wing, tail and fin in millimetres; x points back from the front edge of the wing root, z is up.
 - Keep the wing, tail and fin exactly as exported, or the check no longer describes the model. Change them in the design file and export again.
-- Back: when the model has a body and real parts, copy its total mass to `mass_kg`, its balance point to `cg_x_m`, its pitch inertia about the balance point to `pitch_inertia_kg_m2`, and its size to `length_m` and `body_depth_m`. Convert to metres and kilograms. Take those fields out of `"assumed"` only if they came from real parts, not placeholder blocks. Then run the check again and say what changed.
+- Starting in 3D instead works too: the aircraft can be modelled first and checked afterwards, with no design file.
+- Back: name the parts `wing`, `tail`, `fin` and `body` (two halves such as `wing_left` and `wing_right` are fine), and give every other part its weight. In Claude's 3D Builds, export with its command's `--built model.json --fine`. Then:
+
+  `python scripts/from_model.py model.json out --speed 16`
+
+  It measures the shape, finds the airfoil, adds up weight, balance point and pitch inertia, writes `out/design.json`, and runs the check. Ask the user for the cruise speed: a model cannot know it. Add `--thrust` and `--drag-area` together if they know both.
+- Add `--real-weights` only if the weights come from weighed or datasheet parts, not placeholder blocks.
+- Read its notes to the user, above all when the airfoil match is not close. Confirm the airfoil with them then.
+- 3D Builds has an airflow effect for its animations. It is rough by its own account. Never quote it as an aerodynamic result.
 - A 3D tool's strength result is separate. Aeronaut does not check structure.
 
 ## Job 2: changing the software
