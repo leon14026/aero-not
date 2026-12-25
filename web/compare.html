@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Compare how two small aircraft designs answer the same pull, gust, turn and take-off.">
+<meta name="theme-color" content="#16324a">
+<title>Aeronaut: compare two designs</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="compare.css">
+</head>
+<body class="compare">
+<header>
+  <div class="brand"><div><h1>Aeronaut: compare</h1><p>Two designs, the same tests</p></div></div>
+  <div class="actions"><a class="button" href="./">Back to the checker</a></div>
+</header>
+<p id="toast" role="status"></p>
+<main>
+  <section id="picks" aria-label="Designs to compare">
+    <div class="pick a"><h2><i></i><span id="nameA">First design</span></h2><p id="labelA"></p>
+      <div class="row"><label><span class="sr">Choose the first design</span><select id="selectA"><option value="">Choose an example</option></select></label><button id="openA">Open file</button></div></div>
+    <div class="pick b"><h2><i></i><span id="nameB">Second design</span></h2><p id="labelB"></p>
+      <div class="row"><label><span class="sr">Choose the second design</span><select id="selectB"><option value="">Choose an example</option></select></label><button id="openB">Open file</button></div></div>
+    <button id="swap">Swap</button>
+    <input id="file" type="file" accept=".json,application/json" hidden>
+  </section>
+  <p class="how">To see what a change does, edit your design in the checker and press Compare again. The first design stays and the new one becomes the second.</p>
+  <section id="status" aria-live="polite"><p id="loadText">Starting the solver.</p><progress id="progress" max="100" value="0"></progress></section>
+  <section id="out" hidden></section>
+</main>
+<noscript>The comparison needs JavaScript.</noscript>
+<script type="module" src="compare.js"></script>
+</body>
+</html>

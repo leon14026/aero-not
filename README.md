@@ -28,6 +28,10 @@ Live page: https://leon14026.github.io/aero-not/ (once published). Fill in the f
 
 How it answers angle, slip, roll and turn comes from the same solver as the labels. Control strength, sideways weight spread, thrust at different speeds, the wheels and everything after a stall are estimates, and the game lists them. It decides no label, and flying well in it does not show that the real aircraft would.
 
+## Compare two designs
+
+**Compare** gives two designs the same pull, side gust, roll and take-off, and draws both answers together with every check. Press it, change your design, and press it again to see before and after. The tests use the game's motion, so they carry the same estimates and decide no label.
+
 ## Use it with Claude
 
 1. Fork or copy this repository.

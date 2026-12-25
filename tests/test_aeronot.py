@@ -780,3 +780,23 @@ console.log(JSON.stringify({ pull, after, swing }));"""
     for name in ("nose_heavy", "heavy_ends", "small_fin", "tiny_fin", "tail_heavy"):
         assert json.loads(api.handle("fly", json.dumps(example(name))))["feel"], name
     assert not json.loads(api.handle("fly", json.dumps(TRAINER)))["feel"]
+
+
+def compared(*names):
+    """The fixed tests of the Compare page, for each example."""
+    trials = json.dumps((ROOT / "web/trials.js").as_uri())
+    return [game(example(n), f"const {{ trials }} = await import({trials}); console.log(JSON.stringify(trials(m).numbers));") for n in names]
+
+
+def test_the_comparison_shows_what_was_changed_and_nothing_else():
+    good, fin, nose = compared("trainer", "small_fin", "nose_heavy")
+    assert fin["swing"] > 2 * good["swing"]
+    for same in ("pull", "run", "stall"):
+        assert fin[same] == pytest.approx(good[same], rel=0.02), same
+    assert nose["pull"] < 0.8 * good["pull"] and nose["bank"] == pytest.approx(good["bank"], rel=0.05)
+    assert compared("trainer")[0] == good  # the same design gives the same numbers
+
+
+def test_the_comparison_copes_with_designs_that_run_away():
+    wild, spin = compared("tail_heavy", "tiny_fin")
+    assert wild["after"] > 20 and spin["swing"] > 40
