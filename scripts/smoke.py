@@ -47,6 +47,7 @@ def phone(browser, url):
         errors.append("on a phone held sideways, the Fly button is off the screen")
     page.tap("[data-wind=calm]")
     page.tap("#go")
+    page.wait_for_selector("header", state="hidden")  # the controls move when it goes, so measure them after
     middle = lambda name: (lambda b: (b["x"] + b["width"] / 2, b["y"] + b["height"] / 2, b["y"]))(page.locator(name).bounding_box())
     lever, zone, screen = middle("#lever"), middle("#zone"), context.new_cdp_session(page)
     left = {"x": lever[0], "y": lever[2] + 4, "id": 1}
