@@ -28,6 +28,10 @@ Live page: https://leon14026.github.io/aero-not/ (once published). Fill in the f
 
 How it answers angle, slip, roll and turn comes from the same solver as the labels. Control strength, sideways weight spread, thrust at different speeds, the wheels and everything after a stall are estimates, and the game lists them. It decides no label, and flying well in it does not show that the real aircraft would.
 
+## Analyze
+
+**Analyze** takes one design through every speed: drag and what causes it, power, the best glide and longest-flight speeds, where the wing stalls first, and the airfoil's own curves. Move the speed slider and everything follows. On the command line: `python -m aeronot analyze designs/<name>.json`.
+
 ## Parts list
 
 List the parts with their weights and places, and Aeronaut works out the mass, balance point and pitch inertia, shows how much each part matters, and says how far to move one if the balance is off. See `examples/parts_list.json`.

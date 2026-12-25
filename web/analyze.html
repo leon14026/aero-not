@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Analyze a small aircraft at every speed: drag, power, glide, and where its wing stalls first.">
+<meta name="theme-color" content="#16324a">
+<title>Aeronaut: analyze</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="compare.css">
+<link rel="stylesheet" href="analyze.css">
+</head>
+<body class="compare analyze">
+<header>
+  <div class="brand"><div><h1>Aeronaut: analyze</h1><p id="who">One design at every speed</p></div></div>
+  <div class="actions">
+    <label class="select"><span class="sr">Analyze an example</span><select id="examples"><option value="">Examples</option></select></label>
+    <button id="open">Open</button>
+    <a class="button" id="checker" href="./">Back to the checker</a>
+    <input id="file" type="file" accept=".json,application/json" hidden>
+  </div>
+</header>
+<p id="toast" role="status"></p>
+<main>
+  <section id="status" aria-live="polite"><p id="loadText">Starting the solver.</p><progress id="progress" max="100" value="0"></progress></section>
+  <div id="out" hidden>
+    <section class="facts" id="facts"></section>
+    <section id="slider">
+      <label for="speed">Speed <output id="speedText"></output></label>
+      <input id="speed" type="range" min="0" step="1">
+      <p id="now"></p>
+    </section>
+    <div class="charts" id="sweep"></div>
+    <section><h2>Where the wing stalls first</h2><p class="lead" id="stallText"></p><div class="charts" id="stall"></div></section>
+    <section><h2 id="foilTitle"></h2><p class="lead" id="foilText"></p><div class="charts" id="foil"></div></section>
+    <p class="fine" id="fine"></p>
+  </div>
+</main>
+<noscript>The analysis needs JavaScript.</noscript>
+<script type="module" src="analyze.js"></script>
+</body>
+</html>

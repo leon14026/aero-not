@@ -65,6 +65,16 @@ with sync_playwright() as p:
     print(f"big files downloaded: {first} on the first visit, {len(Quiet.big) - first} after a refresh")
     if not first or len(Quiet.big) > first:
         errors.append("a refresh downloads the solver again")
+    page.click("#analyze")
+    page.wait_for_selector("#out:visible", timeout=120_000)
+    print("analyze:", " ".join(page.inner_text("#facts").split())[:150])
+    before = page.inner_text("#now")
+    page.focus("#speed")
+    page.keyboard.press("ArrowLeft")
+    if page.inner_text("#now") == before or page.locator(".chart svg").count() != 6:
+        errors.append("the analysis is missing a chart, or the speed slider does nothing")
+    page.goto(page.url.split("analyze.html")[0])
+    page.wait_for_selector(".check", timeout=120_000)
     page.click("#compare")
     page.wait_for_selector(".gist", timeout=120_000)
     print("compare:", page.inner_text(".gist"), "|", page.locator(".chart path").count(), "lines")

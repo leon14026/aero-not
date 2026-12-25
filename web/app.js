@@ -482,7 +482,7 @@ $("file").addEventListener("change", async () => {
   try { load(JSON.parse(await f.text())); toast(`Opened ${f.name}`); } catch { toast(`${f.name} is not a design file. Open a .json file saved from here or from a Claude chat.`); }
 });
 $("save").addEventListener("click", () => download(slug() + ".json", file()));
-for (const page of ["fly", "compare"]) $(page).addEventListener("click", () => { location.href = `${page}.html#design=` + encode(JSON.stringify(nested())); });
+for (const page of ["fly", "analyze", "compare"]) $(page).addEventListener("click", () => { location.href = `${page}.html#design=` + encode(JSON.stringify(nested())); });
 $("share").addEventListener("click", async () => {
   const link = location.href.split("#")[0] + "#design=" + encode(JSON.stringify(nested()));
   try { await navigator.clipboard.writeText(link); toast("Link copied. It holds the whole design."); } catch { location.hash = link.split("#")[1]; toast("Copy the link from the address bar."); }

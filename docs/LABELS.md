@@ -95,6 +95,10 @@ With a parts list, mass and balance point are plain sums, and pitch inertia trea
 
 The balance points where the stability check "passes for certain" are those where its whole likely range is inside Pass. This section decides no label.
 
+## Analyze
+
+It decides no label. Drag uses the same parts and ranges as the thrust check. The stall map uses the critical section method: the stall starts where a strip's lift first reaches what its airfoil can hold at that strip's own Reynolds number. Its lift spread is within 5% of Prandtl's lifting line out to 80% of the half span. Nearer the tip it gives less lift than that theory, so read the outer wing's margin as a rough figure. It leaves out the body, the propeller's wash and sweep's sideways flow. "Too close to the stall" means under 1.3 times the stall speed, the referee's own line.
+
 ## The flying game
 
 It decides no label. The solver gives the lift, stability and damping, and the page only adds the forces up through time. Against published Cessna 172 values, its roll damping, yaw damping, yaw stiffness and side force are within 15%, pitch damping within 25% and roll from turning within 30%. Roll from a sideways slip comes out about half, because the solver does not see a high wing sitting on the body. The game leaves out the late arrival of the wing's downwash at the tail, so the nose settles a little less firmly than in the checker. Control strength, sideways weight spread, thrust with speed, the wheels, and flight after the stall are OURS.

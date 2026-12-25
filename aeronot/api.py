@@ -1,7 +1,7 @@
 """The one door the web page uses. Text in, JSON text out, same engine as the command line."""
 import json
 
-from . import airflow, flight, physics, referee, report, spec
+from . import airflow, analysis, flight, physics, referee, report, spec
 
 
 def handle(kind, text):
@@ -24,6 +24,12 @@ def handle(kind, text):
                     f"The solver cannot fly it: the design is outside what the model covers. Aeronaut says: {r['words']}. The checker shows why."]})
             return json.dumps({"ok": True, "model": flight.model(d, physics.analyse(d)), "words": r["words"], "verdict": r["verdict"],
                                "feel": flight.feel(r)})
+        if kind == "analyze":
+            r, n = referee.check(d), physics.analyse(d)
+            if r["outside_model"] or n["cl_cruise"] >= n["cl_max"]:
+                why = r["outside_model"] or ["It is already past its stall at the cruise speed. Fly faster, or give it more wing or less weight."]
+                return json.dumps({"ok": False, "questions": [], "problems": why})
+            return json.dumps({"ok": True, "words": r["words"], "verdict": r["verdict"], "analysis": referee.rounded(analysis.study(d, n))})
         if kind == "check":
             r = referee.check(d)
             loads = None if r["outside_model"] else physics.loads(d, physics.analyse(d))

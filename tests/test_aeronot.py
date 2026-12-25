@@ -10,7 +10,7 @@ import sys
 import numpy as np
 import pytest
 
-from aeronot import airflow, api, flight, physics, referee, report, rules, spec
+from aeronot import airflow, analysis, api, flight, physics, referee, report, rules, spec
 from aeronot.rules import CANT, CATASTROPHIC, DYNAMIC, PASS, SLUGGISH
 
 ROOT = pathlib.Path(__file__).parent.parent
@@ -865,3 +865,88 @@ def test_parts_mistakes_are_explained():
     guessed["parts"][0]["guess"] = True
     assert spec.parse(guessed)["assumed"] == ["parts"]
     assert spec.parse(TRAINER | {"parts": []})["mass_kg"] == TRAINER["mass_kg"]
+
+
+# --- Analyze ---
+
+def studied(**change):
+    d = spec.parse(TRAINER) | change
+    return analysis.study(d, physics.analyse(d)), d
+
+
+def lifting_line(aspect, taper, slope, terms=40):
+    """Prandtl's lifting line for an untwisted wing: local lift coefficient / its mean, at 40 places on the half span."""
+    t = (np.arange(terms) + 0.5) * math.pi / 2 / terms
+    n = 2 * np.arange(terms) + 1
+    chord = (1 - (1 - taper) * np.cos(t)) * 2 / (aspect * (1 + taper))  # with a span of 1
+    mu = chord * slope / 4
+    a = np.linalg.solve(np.sin(np.outer(t, n)) * (n * mu[:, None] + np.sin(t)[:, None]), mu * np.sin(t))
+    local = 4 * (np.sin(np.outer(t, n)) @ a) / chord
+    return np.cos(t)[::-1], (local / (math.pi * aspect * a[0]))[::-1]
+
+
+@pytest.mark.parametrize("taper", [1.0, 0.4])
+def test_lift_spreads_along_the_wing_like_the_lifting_line(taper):
+    root = 2 * 0.24 / (1 + taper)
+    d = spec.parse(TRAINER) | {"wing.root_chord_m": root, "wing.tip_chord_m": root * taper, "wing.dihedral_deg": 0.0}
+    where, low = analysis.strips(d, 0, 0)
+    ours = analysis.strips(d, 5, 0)[1] - low  # the change with angle, so the airfoil's camber drops out
+    chord = root * (1 - (1 - taper) * where)
+    area = chord * np.diff((1 - np.cos(np.linspace(0, np.pi, len(where) + 1))) / 2)
+    mean = (ours * area).sum() / area.sum()
+    theory = np.interp(where, *lifting_line(1.8 / 0.24, taper, 2 * math.pi))
+    inboard = where < 0.8  # nearer the tip the two methods part: a single lifting line gives more lift there
+    assert ours[inboard] / mean == pytest.approx(theory[inboard], rel=0.05)
+
+
+def test_the_stall_starts_where_textbooks_say():
+    straight = studied(**{"wing.root_chord_m": 0.24, "wing.tip_chord_m": 0.24})[0]["map"]
+    pointed = {"wing.root_chord_m": 0.36, "wing.tip_chord_m": 0.12}
+    tapered, twisted = studied(**pointed)[0]["map"], studied(**pointed, **{"wing.washout_deg": 4.0})[0]["map"]
+    assert straight["start"] < 0.3 < 0.5 < tapered["start"]
+    assert twisted["start"] < tapered["start"] and twisted["outer_left_pct"] > tapered["outer_left_pct"] + 3
+    assert straight["outer_left_pct"] > 15
+
+
+def test_the_analysis_agrees_with_the_checker_at_cruise():
+    for name in ("trainer", "two_kilo_drone", "parts_list"):
+        d = spec.parse(example(name))
+        n = physics.analyse(d)
+        a = analysis.study(d, n)
+        i = a["speed"].index(d["cruise_speed_ms"])
+        assert a["drag"][1][i] == pytest.approx(n["drag_n"], rel=0.015)
+        check = next((c for c in referee.check(d)["checks"] if c["key"] == "thrust"), None)
+        if check and check["low"]:
+            assert [d["thrust_n"] / a["drag"][k][i] for k in (2, 0)] == pytest.approx([check["low"], check["high"]], rel=0.03)
+
+
+def test_drag_parts_follow_the_hand_calculation():
+    """Body drag is dynamic pressure x drag area. Drag from lift is CL^2 / (pi x aspect ratio x e), where e is a little under 1."""
+    a, d = studied()
+    n = physics.analyse(d)
+    for i in (5, 20, 40, 60):
+        q = 0.5 * n["air_density_kg_m3"] * a["speed"][i] ** 2
+        assert a["parts"]["body"][i] == pytest.approx(q * d["extra_drag_area_m2"])
+        assert a["lift"][i] == pytest.approx(d["mass_kg"] * physics.G / q / n["wing_area_m2"])
+        assert a["power"][1][i] == pytest.approx(a["drag"][1][i] * a["speed"][i])
+    i = 10  # slow, where drag from lift is the biggest part
+    e = a["lift"][i] ** 2 / (math.pi * n["aspect_ratio"]) / (a["parts"]["lift"][i] / (0.5 * n["air_density_kg_m3"] * a["speed"][i] ** 2 * n["wing_area_m2"]))
+    assert 0.85 < e < 1.02
+    assert a["glide"]["drag"] <= min(a["drag"][1]) * 1.0001
+    assert a["glide"]["ratio"][1] == pytest.approx(d["mass_kg"] * physics.G / a["glide"]["drag"])
+    assert a["glide"]["ratio"][0] < a["glide"]["ratio"][1] < a["glide"]["ratio"][2]
+    assert a["longest"]["speed"] < a["glide"]["speed"]  # least power is always slower than least drag
+
+
+def test_the_tunnel_table_matches_the_validation_page():
+    rows = [r.split("|")[1:6] for r in (ROOT / "docs/VALIDATION.md").read_text().splitlines() if re.match(r"\| [a-z]+\d* \|", r)]
+    read = lambda c: None if c.strip() == "-" else int(c.strip().rstrip("%"))
+    assert {r[0].strip(): ((read(r[1]), read(r[2])), (read(r[3]), read(r[4]))) for r in rows} == analysis.TUNNEL
+
+
+def test_analyze_on_the_page_and_the_command_line():
+    page = json.loads(api.handle("analyze", json.dumps(TRAINER)))
+    assert page["ok"] and page["analysis"] == json.loads(run("analyze", "examples/trainer.json", "--json").stdout)
+    assert "Farthest glide" in run("analyze", "examples/trainer.json").stdout
+    stalled = json.loads(api.handle("analyze", json.dumps(TRAINER | {"mass_kg": 40})))
+    assert not stalled["ok"] and "past its stall" in stalled["problems"][0]

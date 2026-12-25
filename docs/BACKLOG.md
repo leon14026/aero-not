@@ -86,17 +86,19 @@ Short sprints. Each one ends with something usable.
 - [x] Two designs side by side: the same pull, gust, roll and take-off, and every check
 - [x] Before and after: the checker's Compare button keeps the first design and replaces the second
 
-## Sprint 15: parts list (0.11, this version)
+## Sprint 15: parts list (0.11, done)
 
 - [x] Parts list instead of a typed-in mass and balance point, on the page, in design files and from 3D models
 - [x] Where the balance point may sit, how much each part matters, and how far to move one to fix it
 - [ ] Guessed weights should widen the ranges, not only be listed
 
-## Next: an analyzer
+## Sprint 16: analyze (0.12, this version)
 
-- [ ] Speed sweep: lift, drag, power needed, best glide and best endurance speed, with ranges
-- [ ] Where the wing stalls first, and how close each part is
-- [ ] Airfoil polars at the design's own Reynolds numbers, against tunnel data where it exists
+- [x] Speed sweep: drag, power, best glide and longest flight, with ranges
+- [x] Where the wing stalls first, and how close each part is at any speed
+- [x] Airfoil curves at the design's own Reynolds numbers, with what tunnel tests found
+- [ ] Motor, propeller and battery: flight time and top speed
+- [ ] Offline CFD to correct body drag and the join between wing and body
 
 ## Next: the ranges still marked ASSUMED
 
