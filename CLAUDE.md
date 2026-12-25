@@ -46,7 +46,8 @@ Rules for this job:
 - Work in small sprints from `docs/BACKLOG.md`. Update it in the same pull request.
 - `aeronot/spec.py` reads the design, `physics.py` calculates, `rules.py` holds every label, limit and error band, `referee.py` decides, `report.py` prints.
 - `airflow.py` makes the airflow pictures. They never decide a label, and they must stay hidden when the wing is stalled.
-- The web page is `web/` (plain HTML, CSS and JavaScript, no framework). `aeronot/api.py` is its only way into the engine. `web/worker.js` runs the engine in Pyodide off the main thread. The page never calculates an aerodynamic number itself.
+- `flight.py` gives the flying game its numbers (`web/fly.html`, `game.js`). `web/flight.js` adds those forces up through time: the one place JavaScript does physics. The game never decides or changes a label, and anything estimated goes in its `guesses` list.
+- The web page is `web/` (plain HTML, CSS and JavaScript, no framework). `aeronot/api.py` is its only way into the engine. `web/worker.js` runs the engine in Pyodide off the main thread. The checker page never calculates an aerodynamic number itself.
 - After a page or engine change: `python scripts/build_site.py`, then `python scripts/smoke.py` if Playwright is available.
 - A new design field goes in `spec.py`, `docs/SPEC.md` and `web/fields.json`. Put text from a design on the page with `textContent` only, because designs arrive from shared links.
 - Pushing to `main` publishes the live site once the repository is public. Ask the owner first.

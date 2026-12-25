@@ -43,6 +43,14 @@ with sync_playwright() as p:
         print(f"{path.name}: page {shown}, command line {wanted}")
         if shown != wanted:
             errors.append(f"{path.name} differs")
+    page.click("#fly")  # the game, with the design that is open
+    page.wait_for_selector("#setup:visible", timeout=120_000)
+    page.click("[data-wind=calm]")
+    page.click("#go")
+    page.wait_for_function("parseInt(document.querySelector('#clock').textContent) >= 2", timeout=60_000)
+    print("game:", page.inner_text("#who"), "|", " ".join(page.inner_text("#dials").split()))
+    if page.is_visible("#card"):
+        errors.append("the game stopped within 2 seconds of level flight")
     browser.close()
 if errors:
     sys.exit("\n".join(errors))

@@ -22,6 +22,12 @@ Live page: https://leon14026.github.io/aero-not/ (once published). Fill in the f
 
 **Save** gives you a design file that a Claude chat can read, and **Open** reads one back.
 
+## Fly it
+
+**Fly it** on the web page puts you behind your own design: keyboard or touch, wind if you want it, eight hoops and a landing. A tail-heavy design is as hard to hold as it sounds.
+
+How it answers angle, slip, roll and turn comes from the same solver as the labels. Control strength, sideways weight spread, thrust at different speeds and everything after a stall are estimates, and the game lists them. It decides no label, and flying well in it does not show that the real aircraft would.
+
 ## Use it with Claude
 
 1. Fork or copy this repository.

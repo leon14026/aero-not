@@ -56,10 +56,18 @@ Short sprints. Each one ends with something usable.
 - [x] Tested on models facing three ways, with sweep, twist, taper and split wings
 - [ ] Read STEP and STL files from other CAD programs (they carry no weights)
 
-## Sprint 9: airflow pictures (0.7, this version)
+## Sprint 9: airflow pictures (0.7, done)
 
 - [x] Streamlines over the aircraft, coloured by speed
 - [x] A slice through the wing with speed and pressure contours, checked against two exact answers
+
+## Sprint 10: fly it (0.8, this version)
+
+- [x] A flying game on its own page, using the open design's own numbers
+- [x] Keyboard, phone controls, wind, a hoop course and landing
+- [x] Turning forces checked against a Cessna 172
+- [ ] Owner: play it on a laptop and a phone, and say what feels wrong
+- [ ] Take-off from a runway, sound, game controllers
 
 ## Next: the ranges still marked ASSUMED
 
