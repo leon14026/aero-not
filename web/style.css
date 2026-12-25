@@ -30,19 +30,19 @@ main { display: grid; grid-template-columns: 356px minmax(0, 1fr); min-height: 0
 form { overflow-y: auto; padding: 16px 18px 40px; background: var(--paper); border-right: 1px solid var(--line); }
 .name span { display: block; font-weight: 500; margin-bottom: 3px; }
 .name input { width: 100%; height: 38px; font-size: 17px; font-weight: 500; }
-input { padding: 0 9px; border: 1px solid #9db0bd; border-radius: 3px; background: #fff; min-width: 0; }
+input, .field select { padding: 0 9px; border: 1px solid #9db0bd; border-radius: 3px; background: #fff; min-width: 0; }
 .help { margin: 10px 0 4px; color: var(--soft); font-size: 14px; }
 details { border-top: 1px solid var(--line); padding: 10px 0; }
 summary { font-size: 17px; font-weight: 600; cursor: pointer; padding: 2px 0; }
 .field { display: grid; grid-template-columns: minmax(0, 1fr) 92px 28px 30px; gap: 2px 6px; align-items: center; padding: 4px 0; }
 .field label { line-height: 1.2; }
-.field input { height: 34px; width: 100%; }
-.field.text input { grid-column: 2 / 4; }
+.field input, .field select { height: 34px; width: 100%; }
+.field.text input, .field.text select { grid-column: 2 / 4; }
 .field .unit { color: var(--soft); font-size: 14px; }
 .field small { grid-column: 1 / -1; color: var(--soft); font-size: 13px; line-height: 1.3; }
 .field .error { grid-column: 1 / -1; color: var(--catastrophic); font-size: 14px; line-height: 1.3; }
 .field .error:empty { display: none; }
-.field.bad input { border-color: var(--catastrophic); box-shadow: inset 0 0 0 1px var(--catastrophic); }
+.field.bad input, .field.bad select { border-color: var(--catastrophic); box-shadow: inset 0 0 0 1px var(--catastrophic); }
 .guess { width: 30px; height: 30px; padding: 0; border: 1px solid transparent; border-radius: 50%; background: none; color: var(--soft); font-weight: 600; }
 .guess:hover { border-color: #9db0bd; }
 .guess[aria-pressed=true] { background: var(--guess); color: #3a2900; }
@@ -139,7 +139,7 @@ a { color: var(--blue); }
   .views button { padding: 0 9px; }
   .check { grid-template-columns: minmax(0, 1fr) auto; }
   .check .bar { grid-column: 1 / -1; grid-row: 2; }
-  .field input, .name input, .part input { font-size: 16px; }
+  .field input, .field select, .name input, .part input { font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 @media print { body { display: block; height: auto; } header .actions, form, .views, .buttons { display: none; } main { display: block; height: auto; } .right { overflow: visible; } }

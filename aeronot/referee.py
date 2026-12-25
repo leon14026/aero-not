@@ -138,7 +138,8 @@ def check(d):
     if side:
         add("weave", "How well weaving from side to side dies out (damping)", "", *side["weave"])
         add("spiral", "How fast a small bank grows by itself", "% per second", *side["spiral"],
-            note="Below zero, the wings level themselves." if side["spiral"][0] < 0 else "")
+            note=" ".join(([] if side["spiral"][0] >= 0 else ["Below zero, the wings level themselves."])
+                          + ([] if d["wing.position"] else ["Say whether the wing sits high, in the middle or low on the body to make this more accurate."])))
 
     reasons = envelope(d, n)
     if reasons:
