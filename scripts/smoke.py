@@ -1,4 +1,4 @@
-"""Open the built page in Chrome and check it gives the same verdicts as the command line.
+"""Open the built page in Chrome and check it gives the same labels as the command line.
 
 Usage: python scripts/build_site.py && python scripts/smoke.py   (needs Playwright)
 """
@@ -36,10 +36,10 @@ with sync_playwright() as p:
         page.set_input_files("#file", path)
         page.wait_for_function("document.querySelector('#verdict').classList.contains('stale')")
         page.wait_for_function("!document.querySelector('#verdict').classList.contains('stale')", timeout=60_000)
-        shown = page.inner_text(".headline h2").upper().replace("’", "'")
+        shown = page.inner_text(".headline h2").replace("’", "'")
         out = subprocess.run([sys.executable, "-m", "aeronot", "check", path, "--json"], cwd=ROOT,
                              capture_output=True, text=True, check=True).stdout
-        wanted = json.loads(out)["verdict"]
+        wanted = json.loads(out)["words"]
         print(f"{path.name}: page {shown}, command line {wanted}")
         if shown != wanted:
             errors.append(f"{path.name} differs")

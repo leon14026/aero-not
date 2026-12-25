@@ -1,4 +1,4 @@
-"""Turn numbers into a verdict: PASS, FAIL or CAN'T SAY."""
+"""Turn numbers into labels: Pass, Sluggish, Dynamic, Catastrophic or Can't say."""
 import hashlib
 import json
 import math
@@ -6,7 +6,8 @@ from importlib.metadata import version
 
 from . import __version__, physics, rules
 
-PASS, FAIL, CANT = "PASS", "FAIL", "CAN'T SAY"
+from .rules import CANT, CATASTROPHIC, DYNAMIC, PASS, SLUGGISH
+
 NOT_CHECKED = [
     "structural strength and flutter", "sideways stability and vertical tail size",
     "behaviour after the stall", "propeller wash and fuselage lift",
@@ -14,16 +15,44 @@ NOT_CHECKED = [
 ]
 
 
-def judge(low, high, minimum=None, maximum=None):
+MEANING = {
+    PASS: "Flies steadily, with margin to spare.",
+    SLUGGISH: "Flies, but responds slowly or has little power or tail control in reserve.",
+    DYNAMIC: "Flies, but it is lively and close to its limits. It needs an attentive pilot.",
+    CATASTROPHIC: "Cannot hold steady flight as designed.",
+    CANT: "The model cannot rule out a serious problem.",
+}
+
+POSSIBLY = {
+    SLUGGISH: "Probably flies steadily, but it may respond slowly or have little in reserve.",
+    DYNAMIC: "Probably flies steadily, but it may be lively and close to its limits.",
+}
+
+
+def judge(low, high, scale):
+    """(label, certain) for a range on a scale of (from, to, label)."""
     if not (math.isfinite(low) and math.isfinite(high)):
-        return CANT
-    above = minimum is None or low >= minimum
-    below = maximum is None or high <= maximum
-    if above and below:
-        return PASS
-    if (minimum is not None and high < minimum) or (maximum is not None and low > maximum):
-        return FAIL
-    return CANT
+        return CANT, True
+    touched = {label for a, b, label in scale if low < b and high >= a}
+    if len(touched) == 1:
+        return touched.pop(), True
+    if CATASTROPHIC in touched or len(touched - {PASS}) > 1:
+        return CANT, True
+    return (touched - {PASS}).pop(), False
+
+
+def words(verdict, certain):
+    text = verdict.capitalize()
+    return text if certain else f"Possibly {text.lower()}"
+
+
+def overall(checks):
+    """The most serious label wins. A firm label beats a possible one."""
+    for want in ((CATASTROPHIC, True), (CANT, True), (DYNAMIC, True), (SLUGGISH, True),
+                 (DYNAMIC, False), (SLUGGISH, False)):
+        if any((c["verdict"], c["certain"]) == want for c in checks):
+            return want
+    return PASS, True
 
 
 def envelope(d, n):
@@ -47,29 +76,33 @@ def check(d):
     n = physics.analyse(d)
     lim = {k: d.get("requirements." + k) if d.get("requirements." + k) is not None else v
            for k, v in rules.DEFAULTS.items()}
+    scale = rules.scales(lim, d["requirements.max_stall_speed_ms"])
     checks = []
 
-    def add(key, title, unit, low, best, high, minimum=None, maximum=None, note=""):
+    def add(key, title, unit, low, best, high, note=""):
+        verdict, certain = judge(low, high, scale[key])
         checks.append({"key": key, "title": title, "unit": unit, "low": low, "best": best, "high": high,
-                       "min": minimum, "max": maximum, "verdict": judge(low, high, minimum, maximum), "note": note})
+                       "scale": [{"from": a if math.isfinite(a) else None, "to": b if math.isfinite(b) else None,
+                                  "label": label} for a, b, label in scale[key] if a < b],
+                       "verdict": verdict, "certain": certain, "note": note})
 
     v, vs = d["cruise_speed_ms"], n["stall_speed_ms"]
     lift_low, lift_high = rules.max_lift_band(n["reynolds_stall"])
     vs_low, vs_high = vs / math.sqrt(lift_high), vs / math.sqrt(lift_low)
-    add("speed_ratio", "Cruise speed vs stall speed", "x", v / vs_high, v / vs, v / vs_low, lim["speed_ratio_min"])
+    add("speed_ratio", "Cruise speed vs stall speed", "x", v / vs_high, v / vs, v / vs_low)
     if d["requirements.max_stall_speed_ms"] is not None:
-        add("stall_speed", "Stall speed", "m/s", vs_low, vs, vs_high, maximum=d["requirements.max_stall_speed_ms"])
+        add("stall_speed", "Stall speed", "m/s", vs_low, vs, vs_high)
     cl_gust = n["cl_cruise"] + n["lift_slope_per_deg"] * math.degrees(
         math.atan(n["gust_factor"] * lim["gust_ms"] / v))
     g = n["cl_max"] / cl_gust
     add("gust", f"Lift left in a {lim['gust_ms']:g} m/s upward gust", "x",
-        g * lift_low, g, g * lift_high, 1.0)
+        g * lift_low, g, g * lift_high)
     sm = n["static_margin_pct"]
-    add("stability", "Pitch stability (static margin)", "% chord", sm + rules.SM_LOW_PTS, sm, sm + rules.SM_HIGH_PTS,
-        lim["static_margin_min_pct"], lim["static_margin_max_pct"])
+    add("stability", "Pitch stability (static margin)", "% chord", sm + rules.SM_LOW_PTS, sm, sm + rules.SM_HIGH_PTS)
     t = n["tail_trim_deg"]
     add("trim", "Tail angle change to fly level", "deg", t - rules.TRIM_BAND_DEG, t, t + rules.TRIM_BAND_DEG,
-        -rules.TRIM_LIMIT_DEG, rules.TRIM_LIMIT_DEG)
+        note="" if n["drag_n"] == n["drag_n"] else  # NaN: no steady flight to work out drag for
+        "No realistic tail angle keeps this design level at this speed, so its drag was not worked out.")
     if d["thrust_n"] is not None:
         ratio = d["thrust_n"] / n["drag_n"]
         known = d["extra_drag_area_m2"] is not None
@@ -77,16 +110,18 @@ def check(d):
         drag_low, drag_high = (n["drag_induced_n"] * rules.INDUCED_DRAG[i] + n["drag_friction_n"] * friction[i]
                                + n["drag_body_n"] * rules.BODY_DRAG[i] for i in (0, 1))
         add("thrust", "Thrust vs cruise drag", "x", d["thrust_n"] / drag_high if known else 0.0, ratio,
-            d["thrust_n"] / drag_low, lim["thrust_ratio_min"],
-            note="" if known else "Fuselage drag was not given, so this can fail but cannot pass.")
+            d["thrust_n"] / drag_low,
+            note="" if known else "Fuselage drag was not given, so this check cannot pass.")
 
     reasons = envelope(d, n)
     if reasons:
         for c in checks:
-            c["verdict"] = CANT
-    found = {c["verdict"] for c in checks}
-    verdict = FAIL if FAIL in found else CANT if CANT in found else PASS
-    result = {"name": d["name"], "verdict": verdict, "checks": checks, "outside_model": reasons, "numbers": n,
+            c["verdict"], c["certain"] = CANT, True
+    for c in checks:
+        c["words"] = words(c["verdict"], c["certain"])
+    verdict, certain = overall(checks)
+    result = {"name": d["name"], "verdict": verdict, "certain": certain, "words": words(verdict, certain),
+              "meaning": MEANING[verdict] if certain else POSSIBLY[verdict], "checks": checks, "outside_model": reasons, "numbers": n,
               "assumed": d["assumed"], "defaults": d["defaults"],
               "drag_known": d["extra_drag_area_m2"] is not None, "not_checked": NOT_CHECKED,
               "versions": {"aeronot": __version__, **{p: version(p) for p in ("aerosandbox", "neuralfoil", "numpy")}}}

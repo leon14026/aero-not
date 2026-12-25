@@ -3,7 +3,7 @@
 @font-face { font-family: Barlow; font-weight: 600; src: url(fonts/barlow-latin-600-normal.woff2) format("woff2"); font-display: swap; }
 :root {
   --navy: #16324a; --ink: #1b2d3b; --soft: #526777; --line: #c3d0d8; --sheet: #e4ecf0; --paper: #fbfdfe; --blue: #1f5fa8;
-  --pass: #17704c; --fail: #b3261e; --cant: #7d5700; --cantfill: #e2ad35;
+  --pass: #17704c; --sluggish: #5a4fa3; --dynamic: #a84808; --catastrophic: #b3261e; --cant: #4a5a66; --guess: #e2ad35;
   color-scheme: light;
 }
 * { box-sizing: border-box; }
@@ -40,12 +40,12 @@ summary { font-size: 17px; font-weight: 600; cursor: pointer; padding: 2px 0; }
 .field.text input { grid-column: 2 / 4; }
 .field .unit { color: var(--soft); font-size: 14px; }
 .field small { grid-column: 1 / -1; color: var(--soft); font-size: 13px; line-height: 1.3; }
-.field .error { grid-column: 1 / -1; color: var(--fail); font-size: 14px; line-height: 1.3; }
+.field .error { grid-column: 1 / -1; color: var(--catastrophic); font-size: 14px; line-height: 1.3; }
 .field .error:empty { display: none; }
-.field.bad input { border-color: var(--fail); box-shadow: inset 0 0 0 1px var(--fail); }
+.field.bad input { border-color: var(--catastrophic); box-shadow: inset 0 0 0 1px var(--catastrophic); }
 .guess { width: 30px; height: 30px; padding: 0; border: 1px solid transparent; border-radius: 50%; background: none; color: var(--soft); font-weight: 600; }
 .guess:hover { border-color: #9db0bd; }
-.guess[aria-pressed=true] { background: var(--cantfill); color: #3a2900; }
+.guess[aria-pressed=true] { background: var(--guess); color: #3a2900; }
 
 .right { overflow-y: auto; min-width: 0; }
 .view { position: relative; height: clamp(230px, 40dvh, 430px); border-bottom: 1px solid var(--line);
@@ -70,12 +70,12 @@ progress { width: 100%; height: 10px; margin-top: 8px; accent-color: var(--blue)
 .headline { display: flex; flex-wrap: wrap; gap: 4px 20px; align-items: baseline; margin-bottom: 14px; }
 .headline h2 { font-size: 46px; line-height: 1; font-weight: 600; letter-spacing: -.01em; }
 .headline p { font-size: 17px; max-width: 58ch; flex: 1 1 300px; }
-.PASS { color: var(--pass); } .FAIL { color: var(--fail); } .CANT { color: var(--cant); }
+.PASS { color: var(--pass); } .SLUGGISH { color: var(--sluggish); } .DYNAMIC { color: var(--dynamic); } .CATASTROPHIC { color: var(--catastrophic); } .CANT { color: var(--cant); }
 .reasons { margin: 0 0 14px; padding-left: 20px; }
-.check { display: grid; grid-template-columns: 215px minmax(120px, 1fr) 84px; gap: 4px 18px; align-items: center; padding: 11px 0; border-top: 1px solid var(--line); }
+.check { display: grid; grid-template-columns: 215px minmax(120px, 1fr) 104px; gap: 4px 18px; align-items: center; padding: 11px 0; border-top: 1px solid var(--line); }
 .check h3 { font-size: 16px; font-weight: 500; line-height: 1.25; }
 .check h3 span { display: block; color: var(--soft); font-weight: 400; font-size: 14px; }
-.check > strong { font-weight: 600; text-align: right; }
+.check > strong { font-weight: 600; text-align: right; line-height: 1.2; }
 .check .note { grid-column: 1 / -1; color: var(--soft); font-size: 14px; }
 .bar { width: 100%; height: 46px; display: block; overflow: visible; }
 .bar text { font: 500 13px Barlow, system-ui, sans-serif; fill: var(--ink); }
@@ -85,7 +85,7 @@ progress { width: 100%; height: 10px; margin-top: 8px; accent-color: var(--blue)
 .after h3, .stress h3 { font-size: 18px; font-weight: 600; margin-bottom: 6px; }
 dl { display: grid; grid-template-columns: 1fr auto; gap: 4px 14px; margin: 0; }
 dt { color: var(--soft); } dd { margin: 0; font-weight: 500; text-align: right; }
-.guessed { margin-top: 10px; padding: 8px 12px; border-left: 4px solid var(--cantfill); background: #fbf4e1; }
+.guessed { margin-top: 10px; padding: 8px 12px; border-left: 4px solid var(--guess); background: #fbf4e1; }
 .buttons { display: flex; flex-wrap: wrap; gap: 8px; margin: 20px 0 8px; }
 .buttons button { min-height: 40px; padding: 0 16px; border-radius: 4px; border: 1px solid var(--navy); background: #fff; font-weight: 500; }
 .buttons .main { background: var(--navy); color: #fff; }
