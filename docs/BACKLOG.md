@@ -36,11 +36,19 @@ Short sprints. Each one ends with something usable.
 - [x] A plot of the nose settling
 - [x] Checked against a flight-tested drone and a Cessna 172
 
-## Sprint 6: sideways push and load picture (0.6, this version)
+## Sprint 6: sideways push and load picture (0.6, done)
 
 - [x] Fin (vertical tail) in the design file and the drawing
 - [x] Does it straighten after a sideways push? Checked against a Cessna 172
 - [x] Contour colours on the aircraft: cruise load and sideways push
+
+## Sprint 7: Ansys benchmark kit and CAD export
+
+- [x] STEP export: the aircraft for CAD, and the air around half of it for flow simulation
+- [x] Guide, blank results sheet and comparison script
+- [x] Instructions for handing a design to a 3D modelling tool and bringing weights back
+- [ ] Owner: check the Ansys licence, run the four cases, correct the guide
+- [ ] CI does not run the CAD tests, because the CAD package is large
 
 ## Next: the ranges still marked ASSUMED
 

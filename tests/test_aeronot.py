@@ -2,6 +2,7 @@ import copy
 import json
 import math
 import pathlib
+import re
 import subprocess
 import sys
 
@@ -397,6 +398,74 @@ def test_examples_run(path):
 def test_missing_file_is_a_clear_message():
     r = run("check", "nope.json")
     assert r.returncode == 2 and "No design file" in r.stdout
+
+
+# --- CAD export and the simulation comparison ---
+
+sys.path.insert(0, str(ROOT / "scripts"))
+import compare_cfd  # noqa: E402
+
+
+def half_model(d, alphas, moment_shift=0.0, mesh="fine"):
+    plane = physics.build(d)
+    rho, _ = compare_cfd.conditions(d)
+    push = 0.5 * rho * d["cruise_speed_ms"] ** 2 * float(plane.s_ref)
+    out = []
+    for a in alphas:
+        cl, cm, _, cd = compare_cfd.aeronaut(d, a)
+        out.append({"mesh": mesh, "alpha_deg": a, "cells": 9e5, "lift_n": cl * push / 2, "drag_n": cd * push / 2,
+                    "nose_up_moment_nm": (cm - moment_shift * cl) * push * float(plane.c_ref) / 2})
+    return out
+
+
+def test_a_simulation_that_agrees_is_reported_as_agreeing():
+    d = design()
+    text = compare_cfd.compare(d, half_model(d, (-2.0, 1.0, 4.0)) + half_model(d, (1.0,), mesh="coarse"))
+    theirs, ours = (float(x) for x in re.search(r"simulation (.+?)% of chord, Aeronaut (.+?)%", text).groups())
+    assert theirs == ours == pytest.approx(physics.analyse(d)["static_margin_pct"], abs=0.5)  # wider range of angles
+    assert "is inside it" in text
+    assert "simulation / Aeronaut = 1.00" in text and "Settled enough" in text
+
+
+def test_a_simulation_that_disagrees_is_not_hidden():
+    d = design()
+    text = compare_cfd.compare(d, half_model(d, (-2.0, 1.0, 4.0), moment_shift=0.10))  # 10% of chord more stable
+    assert "OUTSIDE" in text and "**Mesh check:** missing" in text
+
+
+def test_forced_turbulence_adds_drag():
+    for a in compare_cfd.ANGLES:
+        _, _, smooth, turbulent = compare_cfd.aeronaut(design(), a)
+        assert 0 < smooth < turbulent < 2 * smooth
+
+
+def test_blank_sheet_round_trip(tmp_path):
+    sheet = tmp_path / "results.csv"
+    compare_cfd.main(["x", "--blank", str(sheet)])
+    assert compare_cfd.read(sheet) == []
+    sheet.write_text(sheet.read_text().replace("coarse,1.0,,,,", "coarse,1.0,500000,13.4,,"))
+    with pytest.raises(SystemExit) as e:
+        compare_cfd.read(sheet)
+    assert "line 2" in str(e.value)
+
+
+def test_exported_solids_match_the_solver_shape(tmp_path):
+    cq = pytest.importorskip("cadquery")
+    import export_cad
+    from OCP.BRepGProp import BRepGProp
+    from OCP.GProp import GProp_GProps
+    export_cad.main(ROOT / "examples/trainer.json", tmp_path)
+    plane = physics.build(design(), with_fin=True)
+    solids = cq.importers.importStep(str(tmp_path / "trainer-aircraft.step")).solids().vals()
+    assert len(solids) == 3
+    for solid, wing in zip(solids, plane.wings):
+        g = GProp_GProps()
+        BRepGProp.VolumeProperties_s(solid.wrapped, g, 1e-5)  # cadquery's own Volume() is 20% low on these
+        assert solid.isValid() and g.Mass() / 1e9 == pytest.approx(wing.volume(), rel=0.03)
+    box = solids[0].BoundingBox()
+    assert (box.ymin, box.ymax, box.xmax) == pytest.approx((-900, 900, 260), abs=1)
+    air = cq.importers.importStep(str(tmp_path / "trainer-air.step")).solids().vals()
+    assert len(air) == 1 and air[0].isValid() and len(air[0].Faces()) == 12
 
 
 # --- The web page ---
