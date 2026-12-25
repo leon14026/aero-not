@@ -39,6 +39,9 @@ Positions are measured backwards from the front edge of the wing root.
 | Field | What it does |
 |---|---|
 | `length_m` | Whole aircraft, nose to tail. Turns on the two checks of how the nose moves after a bump. |
+| `fin.height_m`, `fin.chord_m` | Vertical tail: height, and average chord of fin and rudder together. Turns on the check for straightening after a sideways push, and then needs `body_depth_m` and `length_m` too. A height of 0 means there is no fin. |
+| `fin.x_m` | Front edge of the wing root to front edge of the fin. Without it, the fin lines up with the tail. |
+| `body_depth_m` | Tallest part of the body, without wing or fin. Needed with a fin, because the body works against it. |
 | `pitch_inertia_kg_m2` | Measured or CAD pitch inertia. Without it, it is estimated from the length, with a wide range. |
 | `thrust_n` | Available thrust at cruise speed. Turns on the thrust check. |
 | `extra_drag_area_m2` | Drag area of everything except wing and tail (drag coefficient times area). Without it, the thrust check can fail but never pass. |

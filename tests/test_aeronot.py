@@ -145,7 +145,7 @@ def test_settling_curve_follows_the_equation():
 
 
 def test_motion_is_optional_and_says_when_it_is_missing():
-    r = referee.check(design(length_m=None))
+    r = referee.check(design(length_m=None, fin={}))
     assert r["motion"] is None and "nose_speed" not in verdicts(r) and "length" in r["not_checked"][0]
 
 
@@ -252,6 +252,88 @@ def test_unknown_fuselage_drag_can_never_pass_thrust():
 def test_outside_the_model_every_check_says_so():
     r = referee.check(design(wing__span_m=0.6, cg_x_m=0.18))
     assert r["outside_model"] and set(verdicts(r).values()) == {CANT}
+
+
+# --- Straightening after a sideways push ---
+
+def yaw(d):
+    return physics.straighten(d, physics.analyse(d))
+
+
+def test_cessna_172_straightens_as_published():
+    """Published yaw stiffness 0.065 per radian (113% of target). Fin and rudder 18.67 sq ft, aspect ratio 1.41
+    and tail volume 0.0411 are published; the body depth is
+    approximate. Tip chord is set to match the published wing area. Mass does not matter here."""
+    d = spec.parse({"mass_kg": 148, "cruise_speed_ms": 60, "cg_x_m": 0.4, "length_m": 8.28, "body_depth_m": 1.3,
+                    "wing": {"span_m": 10.92, "root_chord_m": 1.63, "tip_chord_m": 1.33, "airfoil": "naca2412",
+                             "dihedral_deg": 1.73, "incidence_deg": 1.5},
+                    "tail": {"span_m": 3.45, "chord_m": 0.97, "x_m": 4.7, "incidence_deg": -2},
+                    "fin": {"height_m": 1.564, "chord_m": 1.109, "x_m": 4.3}})
+    low, best, high = yaw(d)
+    published = math.radians(0.065) / rules.YAW_TARGET_PER_DEG * 100
+    assert low < published < high and best == pytest.approx(published, rel=0.1)
+
+
+def test_no_fin_is_catastrophic_and_matches_a_hand_calculation():
+    d = design(fin={"height_m": 0})
+    body = 1.3 * 0.42 * 1.3 * 0.13 ** 2 / (0.432 * 1.8)  # per radian: 1.3 x volume / (wing area x span)
+    wing_and_tail = physics._run(d, 0, 0, slip=5.0)[0][3] / 5  # small, but not zero
+    assert abs(wing_and_tail) < 0.0001
+    assert yaw(d)[1] == pytest.approx((wing_and_tail - math.radians(body)) / 0.001 * 100, abs=0.5)
+    r = referee.check(d)
+    assert verdicts(r)["straighten"] == CATASTROPHIC == r["verdict"]
+
+
+def test_a_small_fin_is_not_a_pass_and_a_bigger_one_helps():
+    small, big = design(fin__height_m=0.15), design(fin__height_m=0.3)
+    assert yaw(small)[1] < yaw(big)[1]
+    check = next(c for c in referee.check(small)["checks"] if c["key"] == "straighten")
+    assert check["words"] == "Possibly dynamic"
+
+
+def test_the_fin_leaves_every_other_check_alone():
+    with_fin, without = (referee.check(design(fin=f))["checks"] for f in (TRAINER["fin"], {}))
+    assert [c for c in with_fin if c["key"] != "straighten"] == without
+
+
+def test_missing_fin_is_said_and_half_a_fin_is_asked_about():
+    assert "sideways push" in referee.check(design(fin={}))["not_checked"][0]
+    with pytest.raises(spec.SpecError) as e:
+        design(fin={"height_m": 0.2})
+    assert e.value.questions[0].startswith("fin.chord_m")
+    with pytest.raises(spec.SpecError) as e:
+        design(body_depth_m=None, length_m=None)
+    assert [q.split(":")[0] for q in e.value.questions] == ["body_depth_m", "length_m"]
+
+
+# --- The load picture ---
+
+def test_loads_add_up_to_the_lift():
+    d = design()
+    n = physics.analyse(d)
+    parts = physics._run(d, n["alpha_cruise_deg"], n["tail_trim_deg"])[1]
+    vlm_edges = (1 - np.cos(np.linspace(0, np.pi, physics.CHORDWISE + 1))) / 2
+    lift = 0
+    for name, (push, where) in parts.items():
+        part = name.split("_")[0]
+        half = d[part + ".span_m"] / 2
+        root, tip = (d["wing.root_chord_m"], d["wing.tip_chord_m"]) if part == "wing" else (d["tail.chord_m"],) * 2
+        y = np.abs([p[1] for p in where]) / half
+        edges = np.concatenate([[0], (y[1:] + y[:-1]) / 2, [1]])
+        lift += np.sum(np.array(push) @ np.diff(vlm_edges) * (root + (tip - root) * y) * np.diff(edges) * half)
+    assert lift / n["wing_area_m2"] == pytest.approx(n["cl_cruise"], rel=0.05)
+
+
+def test_air_from_the_right_pushes_the_fin_left_and_turns_the_nose_into_it():
+    numbers, parts = physics._run(design(), 0, 0, slip=5.0)
+    assert np.mean(parts["fin"][0]) < 0 < numbers[3]
+
+
+def test_no_load_picture_when_it_would_mislead():
+    stalled = json.dumps({**TRAINER, "mass_kg": 16})
+    assert json.loads(api.handle("check", stalled))["loads"] is None
+    good = json.loads(api.handle("check", json.dumps(TRAINER)))["loads"]
+    assert set(good["sideways"]) == set(good["cruise"]) | {"fin"}
 
 
 # --- Design files ---

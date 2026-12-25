@@ -30,6 +30,10 @@ NO_DEFAULT = {  # optional; the related check changes or is skipped when absent
     "extra_drag_area_m2": (0, 5),
     "length_m": (0.1, 20),
     "pitch_inertia_kg_m2": (1e-5, 500),
+    "body_depth_m": (0.005, 4),
+    "fin.height_m": (0, 5),  # 0 means there is no fin
+    "fin.chord_m": (0.02, 3),
+    "fin.x_m": (0.05, 20),
     "requirements.max_stall_speed_ms": (1, 60),
     "requirements.speed_ratio_min": (1, 5),
     "requirements.static_margin_min_pct": (0, 50),
@@ -105,6 +109,19 @@ def parse(raw):
             out[k] = None
         else:
             number(k, lo, hi)
+    if any(flat.get(k) is not None for k in ("fin.height_m", "fin.chord_m", "fin.x_m")):
+        if flat.get("fin.height_m") is None:
+            questions.append("fin.height_m: How tall is the vertical tail (fin and rudder), in metres? Use 0 if there is none.")
+        elif flat.get("fin.chord_m") is None and flat["fin.height_m"] != 0:
+            questions.append("fin.chord_m: What is the average chord (front to back) of the fin and rudder together, in metres?")
+        # The body works against the fin about as strongly as the fin works, so guessing it would settle nothing.
+        if flat.get("body_depth_m") is None:
+            questions.append("body_depth_m: How deep is the body at its tallest part, without wing or fin, in metres? It works against the fin.")
+        if flat.get("length_m") is None:
+            questions.append("length_m: How long is the whole aircraft, nose to tail, in metres?")
+        if flat.get("fin.x_m") is None and out.get("fin.height_m"):
+            out["fin.x_m"] = out.get("tail.x_m")
+            defaults.append("fin.x_m")
     for k in TEXT:
         if flat.get(k) is not None and not isinstance(flat[k], str):
             problems.append(f"'{k}' must be text.")
@@ -125,6 +142,10 @@ def parse(raw):
         low, high = (out["requirements.static_margin_" + k] for k in ("min_pct", "max_pct"))
         if (low if low is not None else 5) >= (high if high is not None else 30):
             problems.append("The least static margin must be smaller than the most static margin.")
+        if out["fin.height_m"] and out["fin.x_m"] < out["wing.root_chord_m"]:
+            problems.append("The fin starts ahead of the wing's back edge. Only a fin behind the wing is covered.")
+        if out["length_m"] and out["body_depth_m"] and out["body_depth_m"] > out["length_m"] / 2:
+            problems.append(f"'body_depth_m' is {out['body_depth_m']:g} m, more than half the aircraft's length. Check the units.")
         end = out["tail.x_m"] + out["tail.chord_m"]
         if not -end <= out["cg_x_m"] <= end:
             problems.append(f"'cg_x_m' is {out['cg_x_m']:g} m, which is outside the aircraft (the tail ends at "

@@ -1,4 +1,4 @@
-import { createView } from "./view.js";
+import { BANDS, createView } from "./view.js";
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, props = {}, ...kids) => {
@@ -132,6 +132,7 @@ function drawing() {
     tailSpan: v("tail.span_m", 0.5), tailChord: v("tail.chord_m", 0.15), tailX: v("tail.x_m", 0.8), tailZ: v("tail.z_m", 0),
     tailIncidence: v("tail.incidence_deg", 0), tailAirfoil: String(design["tail.airfoil"] || "naca0012").toLowerCase(), cg: v("cg_x_m", 0),
   };
+  Object.assign(g, { finHeight: v("fin.height_m", 0), finChord: v("fin.chord_m", 0), finX: v("fin.x_m", g.tailX) });
   if (g.span > 0 && g.root > 0 && g.tailSpan > 0 && Math.abs(g.sweep) < 80 && Math.abs(g.dihedral) < 80) view.show(g);
   return [g.airfoil, g.tailAirfoil];
 }
@@ -160,6 +161,7 @@ function show(answer) {
   box.replaceChildren();
   for (const f of Object.values(inputs)) { f.error.textContent = ""; f.row.classList.remove("bad"); f.input.removeAttribute("aria-invalid"); }
   last = answer.ok ? answer : null;
+  paint(answer.ok ? answer.loads : null, answer.ok);
   view.neutral(answer.ok ? answer.result.numbers.neutral_point_x_m : null);
   $("npKey").hidden = !answer.ok;
   if (!answer.ok) return showProblems(box, answer);
@@ -182,7 +184,7 @@ function show(answer) {
   for (const [k, v] of facts) list.append(make("dt", { textContent: k }), make("dd", { textContent: v }));
   const notes = make("div", {}, make("h3", { textContent: "Not checked" }),
     make("p", { textContent: r.not_checked.join("; ").replace(/^./, (c) => c.toUpperCase()) + "." }));
-  if (r.assumed.length) notes.append(make("p", { className: "guessed", textContent: `Guessed: ${r.assumed.map((k) => (/^(wing|tail)/.exec(k)?.[0] ?? "") + " " + (inputs[k]?.label.toLowerCase() ?? k)).join(", ").replace(/ +/g, " ").trim()}. The label is only as good as these.` }));
+  if (r.assumed.length) notes.append(make("p", { className: "guessed", textContent: `Guessed: ${r.assumed.map((k) => (/^(wing|tail|fin)/.exec(k)?.[0] ?? "") + " " + (inputs[k]?.label.toLowerCase() ?? k)).join(", ").replace(/ +/g, " ").trim()}. The label is only as good as these.` }));
   box.append(make("div", { className: "after" }, make("div", {}, make("h3", { textContent: "Key numbers" }), list), notes));
 
   if (r.motion && r.motion.curve.length > 2) {
@@ -208,6 +210,32 @@ function show(answer) {
   });
   box.append(make("div", { className: "buttons" }, stress, save), out);
 }
+
+// --- The coloured load picture ---
+let loads = null, colour = "cruise";
+function paint(next, checked = true) {
+  loads = next;
+  const parts = loads && loads[colour], key = $("loadKey");
+  document.querySelectorAll("[data-load]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.load === colour));
+  key.hidden = colour === "plain" || !checked;
+  key.replaceChildren();
+  if (!parts) {
+    view.load(null);
+    if (!key.hidden) key.append(make("span", { textContent: !loads ? "No load picture: this design is stalled, cannot hold level flight, or is outside the model."
+      : "Fill in the fin to see a sideways push." }));
+    return;
+  }
+  // The very front edge always peaks, so the scale follows most of the surface instead.
+  const all = Object.values(parts).flatMap((p) => p.push.flat()).map(Math.abs).sort((a, b) => a - b);
+  const typical = all[Math.floor(all.length * 0.8)], top = [0.1, 0.2, 0.3, 0.5, 0.75, 1, 1.5, 2, 3, 5].find((t) => t >= typical) || 5;
+  view.load({ parts, chord: loads.chord, top });
+  const side = colour === "sideways";
+  key.append(make("span", { textContent: side ? "Down (fin: left)" : "Pushes down" }),
+    make("span", { className: "bands" }, ...BANDS.map((c) => { const b = make("i"); b.style.background = c; return b; })),
+    make("span", { textContent: side ? "Up (fin: right)" : "Pushes up" }),
+    make("small", { textContent: `Darkest is ${top}× the pressure of the oncoming air, or more. ${side ? `Air arriving from ${loads.slip_deg}° to the aircraft's right.` : "Level flight at cruise speed."}` }));
+}
+document.querySelectorAll("[data-load]").forEach((b) => b.addEventListener("click", () => { colour = b.dataset.load; paint(loads, !!last); }));
 
 function showProblems(box, { problems, questions }) {
   const other = [];

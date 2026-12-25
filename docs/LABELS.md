@@ -25,6 +25,7 @@ The design gets its most serious label: Catastrophic, then Can't say, Dynamic, S
 | Thrust / cruise drag | below 1 | | above 1.5 | 1 to 1.5 |
 | How fast the nose corrects itself (scaled, see below) | below 1.5 | 1.5 to 3.3 | above 3.3 | |
 | How well the bobbing dies out (damping ratio) | below 0 | 0 to 0.3 | above 0.3 | |
+| Straightening after a sideways push (% of textbook target) | below 0 | 0 to 80 | above 80 | |
 
 A design can set its own Pass limits in its `requirements` block. If it sets a highest stall speed, going over it is Dynamic.
 
@@ -63,9 +64,26 @@ How well it matches real aircraft:
 
 The first row checks the formula. The second checks the whole calculation, on one aircraft.
 
+## Straightening after a sideways push
+
+This check needs the fin's height and chord, the body's depth and the length. The body matters about as much as the fin, so its size is asked for, never guessed. When air arrives from one side, the fin should swing the nose back into it, like a weather vane. The body pushes the other way. Engineers call the result yaw stiffness, or Cn-beta.
+
+- **The target.** Raymer's design textbook suggests about 0.001 per degree for slow aircraft. The label uses the percentage of that target.
+- **Our Pass line of 80%.** The Ultra Stick 25e, a research drone that flies well, was measured in flight at about 82% (converted by us from the published value, ignoring small cross terms). So 100% would be too strict for small aircraft.
+- **Below 0** the body wins, and the nose swings further away.
+- **Weak spots.** The body's effect is a rule of thumb. The pass line rests on one textbook and one drone. Rolling, weaving (Dutch roll) and slow spiral turns are not checked, so a fin that is too large is not flagged.
+
+| Aircraft | Published | Ours |
+|---|---|---|
+| Cessna 172, from its shape (body depth approximate) | 113% of target | about 111% (range 41 to 160) |
+
+## The load picture
+
+The colours show how hard the air pushes on each patch, as pressure difference divided by the pressure of the oncoming air. They come from the same solver as the labels. The page only blends between panel centres to draw smooth lines. Body and propeller are not included, and there is no picture when the wing is stalled, because the solver does not model that. The first strip along the front edge always peaks.
+
 ## What is our own judgement
 
-The upper static margin line of 30, the 3 m/s gust, the 8 and 15 degree tail limits, the 1.5 thrust ratio, the exact nose-speed lines, and the label names. Small aircraft have no agreed standard, and early flight tests suggest that full-size limits do not carry over directly to them.
+The 80% line for straightening. The upper static margin line of 30, the 3 m/s gust, the 8 and 15 degree tail limits, the 1.5 thrust ratio, the exact nose-speed lines, and the label names. Small aircraft have no agreed standard, and early flight tests suggest that full-size limits do not carry over directly to them.
 
 ## Sources
 
@@ -76,4 +94,6 @@ The upper static margin line of 30, the 3 m/s gust, the 8 and 15 degree tail lim
 - FAA, [1-g stall speed rule](https://www.federalregister.gov/documents/2002/11/26/02-29667/1-g-stall-speed-as-the-basis-for-compliance-with-part-25-of-the-federal-aviation-regulations), 2002
 - T. M. Foster, *Dynamic Stability and Handling Qualities of Small Unmanned Aerial Vehicles*, [BYU, 2004](https://scholarsarchive.byu.edu/etd/219)
 - *Defining Handling Qualities of Unmanned Aerial Systems*, [NASA/CR-2020-220564](https://ntrs.nasa.gov/api/citations/20200002019/downloads/20200002019.pdf): damping, scaling, and Cessna 172 and Ultra Stick values
+- D. Raymer, *Aircraft Design: A Conceptual Approach*: yaw target (tabulated in [IIT Madras notes](https://archive.nptel.ac.in/content/storage2/courses/101106035/lec48.pdf)) and body effect, equation 16.50
+- Cessna 172 [fin sizes](http://www.temporal.com.au/c172.pdf) and [stability values](https://de3mirror.flightgear.org/fgdata/fgdata_2020_3/Aircraft-uiuc/models/cessna172/linear.html)
 - A. Dorobantu and colleagues, *System Identification for Small, Low-Cost, Fixed-Wing Unmanned Aircraft*, University of Minnesota: Ultra Stick 25e flight data
