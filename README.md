@@ -62,6 +62,7 @@ python -m http.server -d dist 8000
 | Stability | Is the balance point in the right place? |
 | Trim | Can the tail hold the aircraft level? |
 | Thrust (optional) | Is there enough thrust for cruise? |
+| Motion (optional, needs the length) | After a bump, does the nose come back quickly, and does it settle or keep bobbing? |
 
 **Not checked:** structure, sideways stability, propeller wash, fuselage lift, control surface size, take-off, battery life. This is an early design aid, not a flight clearance.
 

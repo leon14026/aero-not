@@ -24,9 +24,17 @@ DEFAULTS = {
 }
 TRIM_PASS_DEG, TRIM_MAX_DEG = 8.0, 15.0  # OURS: tail angle change needed for level flight
 
+# How fast the nose corrects itself, as frequency x sqrt(span / g), which is the same number for a model and
+# its full-size twin (Froude scaling). Lines drawn from pilot comments on two small drones as their balance
+# point was moved back (Foster, BYU, 2004): "good" down to 2.7 and 3.6, "degraded" at 2.1 and 3.1, "barely
+# flyable" or worse from 1.5 and 2.6.
+NOSE_SPEED_PASS, NOSE_SPEED_MIN = 3.3, 1.5
+DAMPING_PASS = 0.3                 # every swinging motion should damp at least this well (NASA/CR-2020-220564)
 
-def scales(lim, max_stall_speed=None):
+
+def scales(lim, max_stall_speed=None, span=1.0):
     """The labels along each check's scale, as (from, to, label)."""
+    froude = (9.80665 / span) ** 0.5
     return {
         "speed_ratio": [(-INF, 1.0, CATASTROPHIC), (1.0, lim["speed_ratio_min"], DYNAMIC),
                         (lim["speed_ratio_min"], INF, PASS)],
@@ -40,6 +48,10 @@ def scales(lim, max_stall_speed=None):
                  (TRIM_MAX_DEG, INF, CATASTROPHIC)],
         "thrust": [(-INF, 1.0, CATASTROPHIC), (1.0, lim["thrust_ratio_min"], SLUGGISH),
                    (lim["thrust_ratio_min"], INF, PASS)],
+        "nose_speed": [(-INF, NOSE_SPEED_MIN * froude, CATASTROPHIC),
+                       (NOSE_SPEED_MIN * froude, NOSE_SPEED_PASS * froude, DYNAMIC),
+                       (NOSE_SPEED_PASS * froude, INF, PASS)],
+        "nose_damping": [(-INF, 0.0, CATASTROPHIC), (0.0, DAMPING_PASS, DYNAMIC), (DAMPING_PASS, INF, PASS)],
     }
 
 
@@ -54,6 +66,10 @@ INDUCED_DRAG = (0.95, 1.10)        # ASSUMED
 BODY_DRAG = (0.80, 1.30)           # ASSUMED: the user's own drag area is rarely exact
 SM_LOW_PTS, SM_HIGH_PTS = -8.0, 3.0  # ASSUMED. Fuselage and propeller usually reduce stability
 TRIM_BAND_DEG = 2.0                # ASSUMED
+# How spread out the weight is: pitch radius of gyration / half the length (low, best, high).
+# From published values: Cessna 172 0.31, Ultra Stick 25e 0.40 to 0.52, Ultra Stick 120 0.56.
+GYRATION = (0.30, 0.42, 0.56)
+PITCH_DAMPING = (0.5, 1.1)         # flight tests of the Ultra Stick 25e found about half the predicted damping
 
 
 def blend(band, reynolds):

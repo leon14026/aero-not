@@ -23,6 +23,8 @@ The design gets its most serious label: Catastrophic, then Can't say, Dynamic, S
 | Lift left in a 3 m/s gust | | below 1 | above 1 | |
 | Tail angle change for level flight | beyond 15 deg | | within 8 deg | 8 to 15 deg |
 | Thrust / cruise drag | below 1 | | above 1.5 | 1 to 1.5 |
+| How fast the nose corrects itself (scaled, see below) | below 1.5 | 1.5 to 3.3 | above 3.3 | |
+| How well the bobbing dies out (damping ratio) | below 0 | 0 to 0.3 | above 0.3 | |
 
 A design can set its own Pass limits in its `requirements` block. If it sets a highest stall speed, going over it is Dynamic.
 
@@ -30,15 +32,40 @@ A design can set its own Pass limits in its `requirements` block. If it sets a h
 
 ## What the literature says
 
-- **Grades, not pass or fail.** The US military standard MIL-F-8785C sorts flying qualities into three levels: clearly good enough, good enough with more pilot effort, and controllable but only with excessive effort. Our Pass, middle labels and Catastrophic follow that idea. They are **not** those official levels, which need motion data we do not calculate.
+- **Grades, not pass or fail.** The US military standard MIL-F-8785C sorts flying qualities into three levels: clearly good enough, good enough with more pilot effort, and controllable but only with excessive effort. Our Pass, middle labels and Catastrophic follow that idea. They are **not** those official levels.
 - **Two directions of trouble.** Research on pitch response describes aircraft as either "sluggish" or "sensitive" to the controls. That is why we have both Sluggish and Dynamic, not one middle grade.
 - **Below 0.** MIT's aircraft design notes describe a negative static margin as very difficult or impossible to control.
 - **5 and 30.** The same notes recommend 5 to 15, and call about 40 undesirable because large tail changes are needed as speed changes. Our upper line of 30 sits between, because docile trainers and small drones are often built with margins of 15 to 25.
 - **1.3 times stall speed.** This is the approach-speed margin long used in US airliner rules (14 CFR Part 25).
 
+## How the nose moves after a bump
+
+The last two checks need the aircraft's length. They follow the quick nose-up, nose-down motion that engineers call the short period.
+
+- **Speed.** Small aircraft naturally move faster than big ones, so the frequency (rad/s) is multiplied by the square root of span / gravity. That gives the same number for a model and its full-size twin.
+- **Where the lines come from.** T. Foster (Brigham Young University, 2004) moved the balance point of small drones back, step by step, and recorded the pilot's comments:
+
+| Drone | Scaled speed and comment |
+|---|---|
+| Zagi-400, 1.21 m | 4.4 good, 3.6 good, 3.1 noticeably degraded, 2.6 almost unflyable |
+| Procerus prototype, 0.60 m | 4.1 good, 3.5 good, 2.7 good, 2.1 slightly degraded, 1.5 barely flyable, 1.1 almost unflyable |
+
+- Our Pass line of 3.3 keeps every "degraded" point out of Pass, at the cost of one "good" point. Our Catastrophic line of 1.5 comes from the Procerus. **The Zagi was almost unflyable at 2.6, which we would only call Dynamic.** Both drones are flying wings, and two is a small sample.
+- **A slow correction is Dynamic, not Sluggish.** When the nose is slow to come back, the pilot has to do the work. A very stable, nose-heavy design is the sluggish one: the same thesis notes that a large static margin can feel nose-heavy and less responsive.
+- **Damping** says whether the nose settles or keeps bobbing. A NASA study of drone handling (CR-2020-220564) asks for at least 0.3.
+
+How well it matches real aircraft:
+
+| Aircraft | Published | Ours |
+|---|---|---|
+| Ultra Stick 25e drone, using its flight-measured derivatives | 16.3 rad/s, damping 0.83 | 16.3 rad/s, damping 0.83 |
+| Cessna 172, from its shape alone | 6.0 rad/s, damping 0.69 | 7.5 rad/s (range 5.8 to 8.3), damping 0.69 |
+
+The first row checks the formula. The second checks the whole calculation, on one aircraft.
+
 ## What is our own judgement
 
-The upper static margin line of 30, the 3 m/s gust, the 8 and 15 degree tail limits, the 1.5 thrust ratio, and the label names. Small aircraft have no agreed standard, and early flight tests suggest that full-size limits do not carry over directly to them.
+The upper static margin line of 30, the 3 m/s gust, the 8 and 15 degree tail limits, the 1.5 thrust ratio, the exact nose-speed lines, and the label names. Small aircraft have no agreed standard, and early flight tests suggest that full-size limits do not carry over directly to them.
 
 ## Sources
 
@@ -47,3 +74,6 @@ The upper static margin line of 30, the 3 m/s gust, the 8 and 15 degree tail lim
 - *Pitch Dynamics of Unmanned Aerial Vehicles*, [Utah State University](https://digitalcommons.usu.edu/cgi/viewcontent.cgi?article=1089&context=mae_facpub), which reports early flight tests by Foster and Bowman
 - *Gull dynamic pitch stability*, [UC Davis](https://escholarship.org/content/qt94p5h32t/qt94p5h32t.pdf?v=lg), on "sluggish" and "sensitive" response
 - FAA, [1-g stall speed rule](https://www.federalregister.gov/documents/2002/11/26/02-29667/1-g-stall-speed-as-the-basis-for-compliance-with-part-25-of-the-federal-aviation-regulations), 2002
+- T. M. Foster, *Dynamic Stability and Handling Qualities of Small Unmanned Aerial Vehicles*, [BYU, 2004](https://scholarsarchive.byu.edu/etd/219)
+- *Defining Handling Qualities of Unmanned Aerial Systems*, [NASA/CR-2020-220564](https://ntrs.nasa.gov/api/citations/20200002019/downloads/20200002019.pdf): damping, scaling, and Cessna 172 and Ultra Stick values
+- A. Dorobantu and colleagues, *System Identification for Small, Low-Cost, Fixed-Wing Unmanned Aircraft*, University of Minnesota: Ultra Stick 25e flight data

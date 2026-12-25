@@ -21,7 +21,7 @@ def render(r):
         out.append("")
     out += ["| Check | Best guess | Likely range | To pass | Label |", "|---|---|---|---|---|"]
     for c in r["checks"]:
-        out.append(f"| {c['title']} ({c['unit']}) | {_n(c['best'])} | {_n(c['low'])} to {_n(c['high'])} "
+        out.append(f"| {c['title']}{' (' + c['unit'] + ')' if c['unit'] else ''} | {_n(c['best'])} | {_n(c['low'])} to {_n(c['high'])} "
                    f"| {_limit(c)} | {c['words']} |")
     out += [f"\nNote: {c['note']}" for c in r["checks"] if c["note"]]
     drag = "" if r["drag_known"] else " (wing and tail only, no fuselage)"
@@ -34,6 +34,8 @@ def render(r):
             "(the balance point must stay ahead of it)",
             f"- Wing area: {_n(n['wing_area_m2'])} m2, aspect ratio {_n(n['aspect_ratio'])}, "
             f"Reynolds number {_n(n['reynolds_cruise'])}", ""]
+    if r["motion"] and r["motion"]["settle_s"] is not None:
+        out[-1:] = [f"- After a bump, the nose settles in about {_n(r['motion']['settle_s'], 2)} s", ""]
     if r["assumed"]:
         out += [f"**Guessed inputs:** {', '.join(r['assumed'])}. The label is only as good as these.", ""]
     if r["defaults"]:
