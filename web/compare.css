@@ -10,8 +10,8 @@ body.compare { display: block; height: auto; }
 .pick > p { min-height: 1.5em; font-weight: 600; }
 .pick .row { display: flex; gap: 8px; margin-top: 6px; }
 .pick label { flex: 1; min-width: 0; }
-.compare select, .compare main button { height: 36px; padding: 0 12px; border: 1px solid #9db0bd; border-radius: 4px; background: #fff; font-weight: 500; white-space: nowrap; }
-.compare select { width: 100%; }
+.compare main select, .compare main button { height: 36px; padding: 0 12px; border: 1px solid #9db0bd; border-radius: 4px; background: #fff; font-weight: 500; white-space: nowrap; }
+.compare main select { width: 100%; }
 .compare main button:hover { background: #dce7ee; }
 .how { margin: 14px 0 20px; color: var(--soft); max-width: 75ch; }
 #status { max-width: 60ch; }
