@@ -71,3 +71,7 @@ Small aircraft fly at far lower Reynolds numbers, where errors are likely larger
 ## Built on
 
 [AeroSandbox](https://github.com/peterdsharpe/AeroSandbox) and [NeuralFoil](https://github.com/peterdsharpe/NeuralFoil) by Peter Sharpe. The web page also uses [Pyodide](https://pyodide.org), [CasADi](https://web.casadi.org), [SciPy](https://scipy.org) and the [Barlow](https://github.com/jpt/barlow) typeface. The tunnel data comes from [NASA's Turbulence Modeling Resource](https://tmbwg.github.io/turbmodels/naca0012_val.html).
+
+## Licence
+
+The code in this repository is under the [MIT licence](LICENSE): use it, change it and share it, and keep the copyright notice. The packages and typeface listed above keep their own licences.
