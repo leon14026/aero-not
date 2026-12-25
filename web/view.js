@@ -102,7 +102,7 @@ export function createView(canvas) {
     const fin = [];
     if (g.finHeight > 0) {
       const part = load && load.parts.fin, read = part && reader(part, load.chord), n = load ? 12 : 6, m = load ? 12 : 4;
-      const at = (i, j) => [g.finX + g.finChord * j / m, 0, g.finHeight * i / n];
+      const at = (i, j) => [g.finX + g.finChord * j / m, 0, g.finZ + g.finHeight * i / n];
       for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) {
         const face = [at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j)];
         if (load) face.load = [[i, j], [i, j + 1], [i + 1, j + 1], [i + 1, j]].map(([a, b]) => (read ? read(a / n, b / m) : 0));
@@ -151,7 +151,7 @@ export function createView(canvas) {
     edge([rt, ends[0][1], ends[0][0], rl, ends[1][0], ends[1][1], rt]);
     const te = [-1, 1].map((s) => tilt(g.tailX, g.tailChord, g.tailIncidence, s * g.tailSpan / 2, g.tailZ));
     edge([te[0][0], te[1][0], te[1][1], te[0][1], te[0][0]]);
-    if (g.finHeight > 0) edge([[g.finX, 0, 0], [g.finX, 0, g.finHeight], [g.finX + g.finChord, 0, g.finHeight], [g.finX + g.finChord, 0, 0], [g.finX, 0, 0]]);
+    if (g.finHeight > 0) { const z = g.finZ, top = z + g.finHeight, back = g.finX + g.finChord; edge([[g.finX, 0, z], [g.finX, 0, top], [back, 0, top], [back, 0, z], [g.finX, 0, z]]); }
 
     if (neutral !== null) {
       const [x, y] = put(spin([neutral, 0, 0]));

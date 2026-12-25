@@ -26,6 +26,12 @@ def airfoil(name):
     return af
 
 
+def fin_base(d):
+    """Height of the fin's bottom edge. It stands on the tail, unless the tail is carried by the fin (T-tail or cross)."""
+    height = d["tail.z_m"]
+    return 0.0 if height > 0.5 * d["fin.height_m"] else height
+
+
 def build(d, tail_trim=0.0, with_fin=False):
     half = d["wing.span_m"] / 2
     tip_x = half * math.tan(math.radians(d["wing.sweep_deg"]))
@@ -41,9 +47,10 @@ def build(d, tail_trim=0.0, with_fin=False):
         for y in (0, d["tail.span_m"] / 2)])
     wings = [wing, tail]
     if with_fin and d["fin.height_m"]:
+        base = fin_base(d)
         wings.append(asb.Wing(name="fin", symmetric=False, xsecs=[
             asb.WingXSec([d["fin.x_m"], 0, z], chord=d["fin.chord_m"], airfoil=asb.Airfoil("naca0010"))
-            for z in (0, d["fin.height_m"])]))
+            for z in (base, base + d["fin.height_m"])]))
     return asb.Airplane(name="design", xyz_ref=[d["cg_x_m"], 0, 0], wings=wings,
                         s_ref=wing.area(), c_ref=wing.mean_aerodynamic_chord(), b_ref=d["wing.span_m"])
 
@@ -122,7 +129,7 @@ def motion(d, n):
     known = rules.INERTIA_PARTS if d.get("inertia_from_parts") else rules.INERTIA_KNOWN
     spreads = known if d["pitch_inertia_kg_m2"] is not None else ((low / best) ** 2, 1.0, (high / best) ** 2)
     sm = n["static_margin_pct"]
-    corners = [solve(margin, spread, damping) for margin in (sm + rules.SM_LOW_PTS, sm, sm + rules.SM_HIGH_PTS)
+    corners = [solve(margin, spread, damping) for margin in (sm - rules.SM_BAND_PTS, sm, sm + rules.SM_BAND_PTS)
                for spread in spreads for damping in (rules.PITCH_DAMPING[0], 1.0, rules.PITCH_DAMPING[1])]
     stiffness, drag = solve(sm, 1.0, 1.0)
 
@@ -223,7 +230,7 @@ def analyse(d):
     alpha, trim = np.linalg.solve([[da[0], dt[0]], [da[1], dt[1]]], [cl_need - base[0], -base[1]])
     usable = abs(alpha) < 25 and abs(trim) < 25
     cd_induced = lattice(d, alpha, trim)[2] if usable else float("nan")
-    sm = -da[1] / da[0] * 100
+    sm = -da[1] / da[0] * 100 + rules.SM_SHIFT_PTS  # the solver has no body and no propeller
 
     # Stall speed. It depends on Reynolds number, which depends on speed, so iterate.
     # Each pass cuts the error by about ten, so four is plenty.

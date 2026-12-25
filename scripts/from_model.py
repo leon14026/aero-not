@@ -114,11 +114,11 @@ def section(points):
     return front, float(np.hypot(*run)), math.degrees(math.atan2(-run[1], run[0]))
 
 
-def outline(parts, surface):
+def outline(parts, surface, floor=0.0):
     """A straight-tapered surface fitted to cuts along the right half."""
     triangles, axis = group(parts, surface), 2 if surface == "fin" else 1
     end = triangles[..., axis].max()
-    start = max(triangles[..., axis].min(), 0.0) if surface == "fin" else 0.0
+    start = max(triangles[..., axis].min(), floor) if surface == "fin" else 0.0
     height = end - start
     where = np.linspace(0.25 if surface == "fin" else 0.08, 0.92, 12)
     cuts = [cut(triangles, axis, start + f * height) for f in where]
@@ -274,7 +274,7 @@ def design(parts, speed, name=None, thrust=None, airfoil=None, real=False, drag_
     elif body is None:
         notes.append("No part called 'body', so its depth is unknown and the sideways check is off.")
     else:
-        fin = outline(parts, "fin")
+        fin = outline(parts, "fin", floor=min(tail["front"][1], 0.0))  # what is below the tail is inside the body
         out["fin"] = {"height_m": r(fin["height"], 3), "chord_m": r((fin["root"] + fin["tip"]) / 2), "x_m": r((fin["front"][0] + fin["tip_front"][0]) / 2)}
     for which, s in (("wing", wing), ("tail", tail)):
         if s["stray"] > STRAIGHT:

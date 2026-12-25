@@ -20,6 +20,7 @@ import numpy as np
 from aeronot import physics, rules, spec
 
 ANGLES = (-2.0, 1.0, 4.0)
+AGREES_PTS = 5.0  # OURS: % of chord. Wing and tail only, so the referee's correction for a body and propeller is left out
 COLUMNS = ("mesh", "alpha_deg", "cells", "lift_n", "drag_n", "nose_up_moment_nm")
 
 
@@ -96,9 +97,9 @@ def compare(d, rows):
         theirs = -100 * slope([r["cl"] for r in fine], [r["cm"] for r in fine])
         ours = -100 * slope([r["ours"][0] for r in fine], [r["ours"][1] for r in fine])
         lift = slope(a, [r["cl"] for r in fine]) / slope(a, [r["ours"][0] for r in fine])
-        low, high = ours + rules.SM_LOW_PTS, ours + rules.SM_HIGH_PTS
+        low, high = ours - AGREES_PTS, ours + AGREES_PTS
         out += [f"**Static margin:** simulation {theirs:.1f}% of chord, Aeronaut {ours:.1f}%. "
-                f"Aeronaut's likely range is {low:.1f} to {high:.1f}, so the simulation is "
+                f"Agreement would be {low:.1f} to {high:.1f}, so the simulation is "
                 f"{'inside' if low <= theirs <= high else 'OUTSIDE'} it.",
                 f"**Lift gained per degree:** simulation / Aeronaut = {lift:.2f}."]
     for r in fine:

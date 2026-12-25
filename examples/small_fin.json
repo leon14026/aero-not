@@ -9,5 +9,5 @@
   "thrust_n": 10,
   "wing": {"span_m": 1.8, "root_chord_m": 0.26, "tip_chord_m": 0.22, "airfoil": "clarky", "incidence_deg": 1, "dihedral_deg": 3},
   "tail": {"span_m": 0.6, "chord_m": 0.16, "x_m": 0.9, "airfoil": "naca0012", "incidence_deg": -2},
-  "fin": {"height_m": 0.15, "chord_m": 0.11, "x_m": 0.95}
+  "fin": {"height_m": 0.14, "chord_m": 0.1, "x_m": 0.95}
 }

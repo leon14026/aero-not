@@ -17,7 +17,7 @@ def add_up(parts):
 
 def window(n, least, most):
     """Balance points where the whole likely range of the stability check passes, front to back. None if there are none."""
-    low, high = least - rules.SM_LOW_PTS, most - rules.SM_HIGH_PTS
+    low, high = least + rules.SM_BAND_PTS, most - rules.SM_BAND_PTS
     if low >= high:
         return None
     return [n["neutral_point_x_m"] - pct / 100 * n["mean_chord_m"] for pct in (high, low)]

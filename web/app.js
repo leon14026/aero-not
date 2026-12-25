@@ -190,6 +190,7 @@ function drawing() {
     tailIncidence: v("tail.incidence_deg", 0), tailAirfoil: String(design["tail.airfoil"] || "naca0012").toLowerCase(), cg: parts.length ? last?.result.balance.cg_x_m ?? 0 : v("cg_x_m", 0),
   };
   Object.assign(g, { finHeight: v("fin.height_m", 0), finChord: v("fin.chord_m", 0), finX: v("fin.x_m", g.tailX) });
+  g.finZ = g.tailZ > 0.5 * g.finHeight ? 0 : g.tailZ;  // same rule as physics.fin_base
   if (g.span > 0 && g.root > 0 && g.tailSpan > 0 && Math.abs(g.sweep) < 80 && Math.abs(g.dihedral) < 80) view.show(g);
   return [g.airfoil, g.tailAirfoil];
 }
