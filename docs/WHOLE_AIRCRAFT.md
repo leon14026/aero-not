@@ -88,16 +88,16 @@ No range is used for this one. The body and gaps cost the full-size aircraft abo
 
 | Motion | Aircraft | Published | Aeronaut's best guess | Aeronaut's range |
 |---|---|---|---|---|
-| Weaving: damping | Cessna 172 | 0.20 | 0.16 | 0.12 to 0.94 |
-| Weaving: damping | Ultra Stick 120 | 0.29 | 0.10 | 0.06 to 0.40 |
-| Weaving: damping | Ultra Stick 25e | 0.33 to 0.36 | 0.12 | 0.08 to 0.47 |
+| Weaving: damping | Cessna 172 | 0.20 | 0.15 | 0.11 to 0.90 |
+| Weaving: damping | Ultra Stick 120 | 0.29 | 0.09 | 0.07 to 0.40 |
+| Weaving: damping | Ultra Stick 25e | 0.33 to 0.36 | 0.11 | 0.08 to 0.48 |
 | Weaving: speed, rad/s | Cessna 172 | 3.4 | 2.8 | 0.7 to 3.9 |
-| Weaving: speed, rad/s | Ultra Stick 120 | 4.0 to 5.4 | 4.6 | 2.8 to 5.8 |
-| Weaving: speed, rad/s | Ultra Stick 25e | 4.9 to 5.0 | 6.4 | 3.8 to 8.2 |
-| Growth of a small bank, % per second | Cessna 172 | -1.1 | 0.8 | -2.6 to 1.4 |
-| Growth of a small bank, % per second | Ultra Stick 120 | -3.0 | -1.4 | -10.8 to 0.2 |
-| Growth of a small bank, % per second | Ultra Stick 25e | -3.1 to -2.0 | -1.6 | -12.5 to 0.3 |
-| Roll: time constant, s | Cessna 172 | 0.080 to 0.081 | 0.138 | 0.081 to 0.244 |
+| Weaving: speed, rad/s | Ultra Stick 120 | 4.0 to 5.4 | 4.6 | 2.9 to 5.6 |
+| Weaving: speed, rad/s | Ultra Stick 25e | 4.9 to 5.0 | 6.5 | 3.9 to 8.0 |
+| Growth of a small bank, % per second | Cessna 172 | -1.1 | -1.0 | -8.3 to 1.1 |
+| Growth of a small bank, % per second | Ultra Stick 120 | -3.0 | -2.7 | -14.3 to 0.4 |
+| Growth of a small bank, % per second | Ultra Stick 25e | -3.1 to -2.0 | -3.3 | -16.9 to 0.5 |
+| Roll: time constant, s | Cessna 172 | 0.080 to 0.081 | 0.137 | 0.081 to 0.253 |
 | Roll: time constant, s | Ultra Stick 120 | 0.082 to 0.109 | 0.059 | 0.035 to 0.103 |
 | Roll: time constant, s | Ultra Stick 25e | 0.079 to 0.080 | 0.045 | 0.026 to 0.078 |
 
@@ -108,6 +108,17 @@ No range is used for this one. The body and gaps cost the full-size aircraft abo
 The Cessna's weaving is close. Both drones settle two to three times better than our best guess, because their yaw damping is much higher than the solver says. So Aeronaut errs on the careful side here. The Ultra Stick 25e is modelled as a smaller Ultra Stick 120, so its row is rough. How the weight is spread sideways is always estimated, never asked for.
 
 An older small-drone study (Foster, Brigham Young University, 2004) could not predict spirals well either. Ours come out near zero, as published, but the range is wide.
+
+All three aircraft have high wings. Without that, the best guesses for the spiral were 0.8, -1.4 and -1.6.
+
+### Where the wing sits on the body
+
+| Test | Effective dihedral, measured | Formula |
+|---|---|---|
+| NACA tunnel model, high wing | about +5 degrees | +3.9 to +4.8 |
+| NACA tunnel model, low wing | about -4 degrees | -3.9 to -4.8 |
+
+The formula also says that twice the body means four times the effect. NACA Report 1224 found about 2 degrees growing to 8 when the body doubled. On whole aircraft it does less well: right for the Cessna, about five times too strong for the low-wing Navion, and lost in the solver's own error on the slim Ultra Sticks. So the range goes down to none of it. In flight, the Ultra Stick 25e rolled about three times harder with yaw than we say, which our range does not cover.
 
 ## Why the Ultra Stick is less stable than we say
 
@@ -130,5 +141,6 @@ On the Navion, with the tail set 5 degrees nose down, the measured nose-up push 
 - Ultra Stick 120, the rest: NASA Langley tunnel tests of the University of Minnesota's FASER aircraft. Geometry and values as collected by the [da3Dalus](https://github.com/szymansk/da3dalus) project (Apache-2.0).
 - Small plates: G. Ananda, P. Sukumar and M. Selig, [*Measured aerodynamic characteristics of wings at low Reynolds numbers*](https://m-selig.web.engr.illinois.edu/pubs/AnandaSukumarSelig-2015-AeroSciTech-LowReWings.pdf), 2015. Read off figure 18.
 - Airfoil moments: M. Selig and colleagues, [UIUC Low-Speed Airfoil Tests, volume 3](https://m-selig.ae.illinois.edu/uiuc_lsat.html). The data files have their own licence and are not stored here.
+- Wing height: [NACA TN 2504](https://apps.dtic.mil/sti/tr/pdf/ADA380548.pdf), 1951, and [NACA Report 1224](https://ntrs.nasa.gov/api/citations/19930091107/downloads/19930091107.pdf), 1955. Formula from the USAF DATCOM, as given by Roskam.
 - Sideways motions: NASA/CR-2020-220564, [*Defining Handling Qualities of Unmanned Aerial Systems*](https://ntrs.nasa.gov/citations/20200002019), appendix E; A. Dorobantu and colleagues, *System Identification for Small, Low-Cost, Fixed-Wing Unmanned Aircraft*, equation 26 and table 5.
 - Cessna 172: [published stability values](https://de3mirror.flightgear.org/fgdata/fgdata_2020_3/Aircraft-uiuc/models/cessna172/linear.html)

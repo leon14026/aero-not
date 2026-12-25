@@ -103,10 +103,16 @@ FIN_LIFT = (0.88, 1.15, 1.30)
 
 
 # Sideways motions: how far real aircraft are from the solver (docs/WHOLE_AIRCRAFT.md, "Sideways motions").
-# Where the wing sits, high, middle or low: (added to roll from slip, added to roll from yaw). We do not ask, and the solver puts the
-# balance point at the height of the wing. One cause, so the two change together. High: Cessna 172, -0.054 and +0.024.
-# Low: roll from slip from the Navion, +0.018 at its lowest angle. Its roll from yaw is OURS.
-WING_PLACE = ((-0.055, 0.025), (0.0, 0.0), (0.02, -0.01))
+# Where the wing sits on the body. A high wing acts like more dihedral and a low wing like less. DATCOM's formula for it is
+# 1.2 sqrt(aspect ratio) (height above the body's middle / span) (2 x body diameter / span), per radian.
+# WING_HEIGHT_EFFECT is how much of it real aircraft show. NACA TN 2504's tunnel models 0.8 to 1.3 and Cessna 172 1.0, but the low-wing Navion about 0.2.
+WING_HEIGHT_EFFECT = (0.0, 1.0, 1.25)
+WING_HEIGHTS = {"high": 1.0, "middle": 0.0, "low": -1.0}  # in half body depths
+WING_NEAR_MIDDLE = 0.25        # OURS: "middle" may be this far off
+BALANCE_DROP = 0.5             # OURS: the balance point is half way from the wing to the middle of the body
+# What is left over after that, added to the solver's: Cessna 172 -0.006 to 0.01, both Ultra Sticks 0.00 to 0.013 with no wing height effect.
+ROLL_FROM_SLIP = (-0.01, 0.0, 0.015)
+ROLL_FROM_YAW = (-0.01, 0.0, 0.02)  # Cessna 172 +0.017. The low end is OURS
 YAW_DAMPING = (0.85, 1.0, 2.8)     # times the solver's. Cessna 172 1.05, Ultra Stick 25e in flight 2.8
 YAW_FROM_ROLL = (0.0, 0.0, 0.09)   # added. Ultra Stick 25e in flight +0.09
 ROLL_GYRATION = (0.10, 0.13, 0.17)  # roll radius of gyration / span. Cessna 172 0.10, Ultra Stick 120 0.14 to 0.17, 25e 0.17

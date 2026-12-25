@@ -37,7 +37,7 @@ def answers(d, n):
     """Side force, roll and yaw coefficients for each unit of slip (radians), roll rate and yaw rate."""
     alpha, trim = min(max(n["alpha_cruise_deg"], -8.0), 12.0), min(max(n["tail_trim_deg"], -15.0), 15.0)
     slip, roll, yaw = _answers(tuple(d[k] for k in physics.GEOMETRY), float(alpha), float(trim))
-    return {"CY_beta": slip[0], "Cl_beta": slip[1], "CY_p": roll[0], "Cl_p": roll[1], "Cn_p": roll[2],
+    return {"CY_beta": slip[0], "Cl_beta": slip[1], "Cn_beta": slip[2], "CY_p": roll[0], "Cl_p": roll[1], "Cn_p": roll[2],
             "CY_r": yaw[0], "Cl_r": yaw[1], "Cn_r": yaw[2]}
 
 
@@ -69,6 +69,31 @@ def read(a):
     return float(speed), float(damping), float(slowest), -1 / float(fastest) if fastest < 0 else float("inf")
 
 
+def body_dihedral(aspect_ratio, height, across, span):
+    """Extra roll from slip, per radian, from a body whose middle is this far below the wing (DATCOM). Negative acts like dihedral."""
+    return -1.2 * math.sqrt(aspect_ratio) * height / span * 2 * across / span
+
+
+def wing_heights(d, n, k):
+    """(low, best, high) of what the wing's height on the body adds to roll from slip, roll from yaw and yaw from roll.
+    One cause, so the three change together. Without wing.position it covers a high, a middle and a low wing."""
+    span, depth = d["wing.span_m"], d["body_depth_m"]
+    across = 2 * math.sqrt(depth * (d["body_width_m"] or depth) / math.pi)  # a round body of the same area
+    body = body_dihedral(n["aspect_ratio"], depth / 2, across, span)
+
+    def shift(height, share):
+        drop = height * rules.BALANCE_DROP * depth / 2 / span  # the balance point is below a high wing, so the fin stands taller above it
+        return k["CY_beta"] * drop + height * share * body, k["CY_r"] * drop, 2 * k["Cn_beta"] * drop
+
+    little, usual, most = rules.WING_HEIGHT_EFFECT
+    if d["wing.position"] is None:
+        return shift(1, most), shift(0, usual), shift(-1, most)
+    height = rules.WING_HEIGHTS[d["wing.position"]]
+    if height == 0:
+        return tuple(shift(x, usual) for x in (rules.WING_NEAR_MIDDLE, 0, -rules.WING_NEAR_MIDDLE))
+    return tuple(shift(height, x) for x in (little, usual, most))
+
+
 def study(d, n, straighten):
     """Ranges for each motion. straighten is physics.straighten's answer; None without a fin's size,
     or when the fin cannot hold the aircraft straight."""
@@ -84,13 +109,13 @@ def study(d, n, straighten):
         pitch = [mass * (x * d["length_m"] / 2) ** 2 for x in rules.GYRATION]
     roll = [mass * (x * span) ** 2 for x in rules.ROLL_GYRATION]
     # Best guess first, then each uncertain thing on its own at its low and high end.
-    unsure = (turn, rules.WING_PLACE, rules.YAW_DAMPING, rules.YAW_FROM_ROLL, roll, pitch)
+    unsure = (turn, wing_heights(d, n, k), rules.ROLL_FROM_SLIP, rules.ROLL_FROM_YAW, rules.YAW_DAMPING, rules.YAW_FROM_ROLL, roll, pitch)
     best = [x[1] for x in unsure]
     alone = [best[:i] + [x[end]] + best[i + 1:] for i, x in enumerate(unsure) for end in (0, 2)]
     cases = [best, *alone, *itertools.product(*((x[0], x[2]) for x in unsure))]  # then all of them together, every combination
-    t, place, damp, cross, ix, iy = (np.array(x) for x in zip(*cases))
-    a = equations({**{key: np.full(len(t), k[key]) for key in ("CY_beta", "CY_p", "CY_r", "Cl_p")}, "Cl_beta": k["Cl_beta"] + place[:, 0], "Cn_beta": t,
-                   "Cl_r": k["Cl_r"] + place[:, 1], "Cn_r": k["Cn_r"] * damp, "Cn_p": k["Cn_p"] + cross},
+    t, place, slip, turning, damp, cross, ix, iy = (np.array(x) for x in zip(*cases))
+    a = equations({**{key: np.full(len(t), k[key]) for key in ("CY_beta", "CY_p", "CY_r", "Cl_p")}, "Cl_beta": k["Cl_beta"] + place[:, 0] + slip, "Cn_beta": t,
+                   "Cl_r": k["Cl_r"] + place[:, 1] + turning, "Cn_r": k["Cn_r"] * damp, "Cn_p": k["Cn_p"] + place[:, 2] + cross},
                   mass, d["cruise_speed_ms"], n["air_density_kg_m3"], n["wing_area_m2"], span, ix, ix + iy)
     speed, damping, growth, settle = np.array([read(x) for x in a]).T
 

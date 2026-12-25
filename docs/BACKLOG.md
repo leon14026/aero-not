@@ -127,14 +127,21 @@ Short sprints. Each one ends with something usable.
 - [x] Tested whether the wing's lift acts further forward at low speed: about half a point on average, too little to matter
 - [x] Small surfaces and real fins both pull harder than the solver says, so the fin's best guess goes up 15% and its range is narrower
 
-## Sprint 21: weaving and spirals (0.17, this version)
+## Sprint 21: weaving and spirals (0.17, done)
 
 - [x] Checks for weaving (Dutch roll) and for a bank that grows by itself, with lines from the US military standard. A fin that is too large is now flagged
 - [x] Compared with a Cessna 172, NASA's Ultra Stick 120 and an Ultra Stick 25e in flight
 - [x] An example with a big fin and a flat wing
 - [x] Where the wing sits is one unknown with two effects, so they now change together. On 275 random designs with every check on, Pass goes from 36 without the two new checks to 26 with them. Before this correction it fell to 5
-- [ ] Ask where the wing sits on the body: a high wing changes roll from slip a lot, and it would narrow the spiral range
 - [ ] Yaw damping of small drones, which is two to three times the solver's
+
+## Sprint 22: where the wing sits (0.18, this version)
+
+- [x] `wing.position`: high, middle or low. Read from 3D models too
+- [x] Its effect now grows with the size of the body, where it was one number taken from a Cessna
+- [x] Checked against NACA wind tunnel models. The spiral best guess for the Cessna and both Ultra Sticks is now close to the published values
+- [x] On 275 random designs with every check on, 13 pass if the position is not given (26 before this sprint), 25 with a high wing, 15 middle and 7 low. The best guess is better, but the range is not narrower: covering how roll follows yaw on the Cessna made it wider
+- [ ] The flying game does not use it yet
 
 ## The game on a phone
 
