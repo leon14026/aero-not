@@ -9,7 +9,7 @@ import sys
 import numpy as np
 import pytest
 
-from aeronot import api, physics, referee, report, rules, spec
+from aeronot import airflow, api, physics, referee, report, rules, spec
 from aeronot.rules import CANT, CATASTROPHIC, DYNAMIC, PASS, SLUGGISH
 
 ROOT = pathlib.Path(__file__).parent.parent
@@ -335,6 +335,47 @@ def test_no_load_picture_when_it_would_mislead():
     assert json.loads(api.handle("check", stalled))["loads"] is None
     good = json.loads(api.handle("check", json.dumps(TRAINER)))["loads"]
     assert set(good["sideways"]) == set(good["cruise"]) | {"fin"}
+
+
+# --- The airflow pictures ---
+
+def test_air_around_a_cylinder_is_exact():
+    t = np.linspace(0, 2 * np.pi, 161)
+    s = airflow.Section(np.stack([0.5 + 0.5 * np.cos(t), 0.5 * np.sin(t)], 1)).solve(0)
+    exact = 2 * np.abs(np.sin(np.arctan2(s.middle[:, 1], s.middle[:, 0] - 0.5)))
+    assert np.abs(s.surface_speed()) == pytest.approx(exact, abs=1e-9) and abs(s.cl) < 1e-9
+
+
+def test_air_around_a_joukowski_airfoil_closes_in_on_theory():
+    """This family has an exact answer: lift = 8 pi R sin(angle) / chord. Its back edge is infinitely thin, the
+    hardest case for panels, so what matters is that the error keeps shrinking as panels are added."""
+    e, errors = 0.1, []
+    for points in (241, 481):
+        circle = -e + (1 + e) * np.exp(1j * np.linspace(0, 2 * np.pi, points))
+        z = circle + 1 / circle
+        size = z.real.max() - z.real.min()
+        s = airflow.Section(np.stack([(z.real - z.real.min()) / size, z.imag / size], 1)).solve(4)
+        errors.append(abs(s.cl / (8 * np.pi * (1 + e) * math.sin(math.radians(4)) / size) - 1))
+    assert errors[0] < 0.03 and errors[1] < 0.7 * errors[0]
+
+
+def test_no_air_passes_through_the_wing_and_the_pressure_gives_the_lift():
+    s = airflow.section("clarky").solve_for_lift(0.5)
+    assert s.cl == pytest.approx(0.5, abs=1e-9)
+    assert np.abs(np.einsum("ij,ij->i", s.velocity(s.middle), s.out)).max() < 1e-9
+    push = -(1 - s.surface_speed() ** 2)[:, None] * s.out * s.length[:, None]
+    up = np.array([-s.stream[1], s.stream[0]])
+    assert push.sum(0) @ up == pytest.approx(0.5, rel=0.03)
+
+
+def test_airflow_pictures_reach_the_page_and_are_hidden_when_they_would_mislead():
+    ask = lambda d, where: json.loads(api.handle("air", json.dumps({"design": d, "where": where})))["air"]
+    pictures = [ask(TRAINER, w)["slice"] for w in airflow.STATIONS]
+    assert len({p["lift"] for p in pictures}) == 3
+    for p in pictures:
+        assert len(p["speed"]) == len(p["pressure"]) == p["wide"] * p["tall"] and None not in p["speed"]
+        assert max(p["speed"]) <= p["fastest"] * 1.05 and max(p["pressure"]) <= p["cp_scale"] * 1.001
+    assert ask({**TRAINER, "mass_kg": 16}, "near the tip") is None
 
 
 # --- Design files ---

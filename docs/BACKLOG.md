@@ -56,6 +56,11 @@ Short sprints. Each one ends with something usable.
 - [x] Tested on models facing three ways, with sweep, twist, taper and split wings
 - [ ] Read STEP and STL files from other CAD programs (they carry no weights)
 
+## Sprint 9: airflow pictures (0.7, this version)
+
+- [x] Streamlines over the aircraft, coloured by speed
+- [x] A slice through the wing with speed and pressure contours, checked against two exact answers
+
 ## Next: the ranges still marked ASSUMED
 
 - [ ] Whole-wing tunnel data (maximum lift and induced drag)
@@ -64,6 +69,7 @@ Short sprints. Each one ends with something usable.
 
 ## Later
 
+- [ ] Friction in the slice picture: wake and where the flow breaks away
 - [ ] OpenVSP (NASA) as a second opinion: disagreement becomes Can't say
 - [ ] Rolling, weaving (Dutch roll) and slow spiral turns, including a fin that is too large
 - [ ] Colour the wing by how close each part is to stalling

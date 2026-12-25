@@ -4,6 +4,9 @@ const VIEWS = { "3d": [-0.62, 0.5], top: [Math.PI, Math.PI / 2], front: [0, 0], 
 
 // Load colours: blue pushes down, pale is no load, brown pushes up. For the fin: blue left, brown right.
 export const BANDS = ["#123f7a", "#2f6fb3", "#6fa3d3", "#b5d0e6", "#f2f1ec", "#f3d29b", "#e5a045", "#bd6717", "#7a3606"];
+// Airflow colours, slow to fast (or low to high pressure), in the order flow software usually uses.
+// An odd number, so undisturbed air sits in the middle of the green one and not on a line.
+export const FLOW = ["#1d2f8f", "#2458c5", "#2a86d9", "#35b0d6", "#3fc7ab", "#74d06c", "#d3dc4a", "#f5c033", "#f2932b", "#e35d25", "#b82a1f"];
 const between = (list, v) => { // [index, how far to the next one], held at the ends
   let i = 0;
   while (i < list.length - 2 && v > list[i + 1]) i++;
@@ -43,7 +46,7 @@ function cut(patch, at, above) {
 }
 
 export function createView(canvas) {
-  let turn = [...VIEWS["3d"]], design = null, outlines = {}, neutral = null, load = null;
+  let turn = [...VIEWS["3d"]], design = null, outlines = {}, neutral = null, load = null, air = null;
   const ctx = canvas.getContext("2d");
   const shape = (name) => outlines[name] || naca(name);
 
@@ -115,6 +118,9 @@ export function createView(canvas) {
       return [r, z * cp - f * sp, f * cp + z * sp];
     };
     const faces = wing.concat(tail, fin).map((f) => Object.assign(f.map(spin), { load: f.load }));
+    if (air) for (const line of air.lines) for (let i = 1; i < line.length; i++) {
+      faces.push(Object.assign([line[i - 1], line[i]].map(([x, y, z]) => spin([x, y, z])), { speed: (line[i - 1][3] + line[i][3]) / 2 }));
+    }
     let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
     for (const f of faces) for (const [x, y] of f) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
     const scale = Math.min((w - 40) / (x1 - x0 || 1), (h - 30) / (y1 - y0 || 1), h * 1.6 / g.span * 1.6);
@@ -125,6 +131,11 @@ export function createView(canvas) {
 
     faces.sort((a, b) => a.reduce((s, p) => s + p[2], 0) / a.length - b.reduce((s, p) => s + p[2], 0) / b.length);
     for (const f of faces) {
+      if (f.speed !== undefined) {
+        ctx.beginPath(); ctx.moveTo(...put(f[0])); ctx.lineTo(...put(f[1])); ctx.lineWidth = 2; ctx.lineCap = "round";
+        ctx.strokeStyle = FLOW[Math.max(0, Math.min(FLOW.length - 1, Math.floor((f.speed - air.low) / (air.high - air.low) * FLOW.length)))];
+        ctx.stroke(); continue;
+      }
       const [a, b, , d] = f, u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
       const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n) || 1;
       const lit = Math.abs(n[0] * 0.2 + n[1] * 0.75 + n[2] * 0.6) / l, c = (lo, hi) => Math.round(lo + (hi - lo) * lit);
@@ -166,6 +177,7 @@ export function createView(canvas) {
   return {
     show(d) { design = d; draw(); },
     load(l) { load = l; draw(); }, // { parts, chord, top } or null for the plain drawing
+    air(a) { air = a; draw(); }, // { lines, low, high } or null
     neutral(x) { neutral = x; draw(); },
     outlines(o) { outlines = { ...outlines, ...o }; draw(); },
     has: (n) => n in outlines,
