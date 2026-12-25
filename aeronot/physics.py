@@ -4,6 +4,7 @@ Wing and tail lift, induced drag and stability: AeroSandbox vortex lattice metho
 Airfoil friction drag and stall: NeuralFoil (a trained model that mimics XFoil).
 """
 import math
+from functools import lru_cache
 
 import aerosandbox as asb
 import numpy as np
@@ -41,21 +42,33 @@ def build(d, tail_trim=0.0):
                         s_ref=wing.area(), c_ref=wing.mean_aerodynamic_chord(), b_ref=d["wing.span_m"])
 
 
-def lattice(d, alpha, trim, speed, atmo):
+GEOMETRY = ("cg_x_m", "wing.span_m", "wing.root_chord_m", "wing.tip_chord_m", "wing.sweep_deg", "wing.dihedral_deg",
+            "wing.incidence_deg", "wing.washout_deg", "wing.airfoil", "tail.span_m", "tail.chord_m", "tail.x_m",
+            "tail.z_m", "tail.incidence_deg", "tail.airfoil")
+
+
+def lattice(d, alpha, trim):
+    """Lift, pitching moment and induced drag coefficients. They depend on shape and angle only,
+    not on mass, speed or altitude, so repeated shapes are remembered."""
+    return np.array(_lattice(tuple(d[k] for k in GEOMETRY), float(alpha), float(trim)))
+
+
+@lru_cache(maxsize=128)
+def _lattice(shape, alpha, trim):
     r = asb.VortexLatticeMethod(
-        airplane=build(d, trim), op_point=asb.OperatingPoint(atmosphere=atmo, velocity=speed, alpha=alpha),
+        airplane=build(dict(zip(GEOMETRY, shape)), trim), op_point=asb.OperatingPoint(velocity=10.0, alpha=alpha),
         spanwise_resolution=SPANWISE, chordwise_resolution=CHORDWISE).run()
-    return np.array([float(r["CL"]), float(r["Cm"]), float(r["CD"])])
+    return float(r["CL"]), float(r["Cm"]), float(r["CD"])
 
 
-def polar(name, re):
-    r = airfoil(name).get_aero_from_neuralfoil(alpha=ALPHAS, Re=float(re), mach=0.0, model_size="xlarge",
+def polar(name, re, alphas=ALPHAS):
+    r = airfoil(name).get_aero_from_neuralfoil(alpha=alphas, Re=float(re), mach=0.0, model_size="xlarge",
                                               include_360_deg_effects=False)
     return np.ravel(r["CL"]), np.ravel(r["CD"])
 
 
 def clmax_2d(name, re):
-    return float(np.max(polar(name, re)[0]))
+    return float(np.max(polar(name, re, ALPHAS[ALPHAS >= 4])[0]))
 
 
 def profile_cd(name, re, cl):
@@ -78,16 +91,17 @@ def analyse(d):
     cl_need = weight / (q * s)
 
     # Find the angle of attack and tail angle that give level, balanced flight.
-    base, up, tail = (lattice(d, a, t, v, atmo) for a, t in ((0, 0), (4, 0), (0, 4)))
+    base, up, tail = (lattice(d, a, t) for a, t in ((0, 0), (4, 0), (0, 4)))
     da, dt = (up - base) / 4, (tail - base) / 4
     alpha, trim = np.linalg.solve([[da[0], dt[0]], [da[1], dt[1]]], [cl_need - base[0], -base[1]])
     usable = abs(alpha) < 25 and abs(trim) < 25
-    cd_induced = lattice(d, alpha, trim, v, atmo)[2] if usable else float("nan")
+    cd_induced = lattice(d, alpha, trim)[2] if usable else float("nan")
     sm = -da[1] / da[0] * 100
 
     # Stall speed. It depends on Reynolds number, which depends on speed, so iterate.
+    # Each pass cuts the error by about ten, so four is plenty.
     v_stall = v
-    for _ in range(8):
+    for _ in range(4):
         clmax = rules.WING_CLMAX_FACTOR * clmax_2d(d["wing.airfoil"], v_stall * c / nu) \
             * math.cos(math.radians(d["wing.sweep_deg"]))
         v_stall = math.sqrt(2 * weight / (rho * s * clmax))

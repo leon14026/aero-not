@@ -8,7 +8,7 @@ import sys
 import numpy as np
 import pytest
 
-from aeronot import physics, referee, report, rules, spec
+from aeronot import api, physics, referee, report, rules, spec
 from aeronot.referee import CANT, FAIL, PASS, judge
 
 ROOT = pathlib.Path(__file__).parent.parent
@@ -76,8 +76,7 @@ def test_neutral_point_matches_textbook_formula():
 def test_solution_really_is_level_and_balanced():
     d = design()
     n = physics.analyse(d)
-    cl, cm, _ = physics.lattice(d, n["alpha_cruise_deg"], n["tail_trim_deg"], d["cruise_speed_ms"],
-                                physics.asb.Atmosphere(altitude=0))
+    cl, cm, _ = physics.lattice(d, n["alpha_cruise_deg"], n["tail_trim_deg"])
     assert abs(cl / n["cl_cruise"] - 1) < 0.03 and abs(cm) < 0.01
 
 
@@ -162,3 +161,33 @@ def test_examples_run(path):
 def test_missing_file_is_a_clear_message():
     r = run("check", "nope.json")
     assert r.returncode == 2 and "No design file" in r.stdout
+
+
+# --- The web page ---
+
+def test_page_and_command_line_agree():
+    text = (ROOT / "examples/trainer.json").read_text()
+    page = json.loads(api.handle("check", text))
+    assert page["ok"] and page["result"] == json.loads(run("check", "examples/trainer.json", "--json").stdout)
+
+
+@pytest.mark.parametrize("text", ["{", "[]", "{}", '{"mass_kg": 1e999}', '{"wing": 3}'])
+def test_page_gets_an_explanation_for_bad_input(text):
+    answer = json.loads(api.handle("check", text))
+    assert not answer["ok"] and answer["problems"] + answer["questions"]
+
+
+def test_form_has_every_field_with_the_right_default():
+    fields = {f["key"]: f for g in json.loads((ROOT / "web/fields.json").read_text()) for f in g["fields"]}
+    assert set(fields) == set(spec.REQUIRED) | set(spec.REQUIRED_TEXT) | set(spec.OPTIONAL) | set(spec.NO_DEFAULT) | {"tail.airfoil"}
+    for k, (_, _, default) in spec.OPTIONAL.items():
+        assert fields[k]["default"] == default
+    for k, default in rules.DEFAULTS.items():
+        assert fields["requirements." + k]["default"] == default
+
+
+def test_page_uses_the_pinned_solver_versions():
+    pins = set((ROOT / "requirements.txt").read_text().split())
+    for line in (ROOT / "requirements-web.txt").read_text().splitlines():
+        if line.startswith(("aerosandbox", "neuralfoil")):
+            assert line.split()[0] in pins

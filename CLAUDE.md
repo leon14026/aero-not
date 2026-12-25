@@ -1,6 +1,6 @@
 # Aeronaut (repo: aero-not)
 
-A design referee for small fixed-wing aircraft. The user describes an aircraft, the code works out the physics, and the verdict is PASS, FAIL or CAN'T SAY. It needs no API key: you (Claude, in a chat that can run code) are the interface.
+A design referee for small fixed-wing aircraft. The user describes an aircraft, the code works out the physics, and the verdict is PASS, FAIL or CAN'T SAY. It needs no API key: you (Claude, in a chat that can run code) are one interface, and the web page is the other. Both run the same engine and share the same design file.
 
 There are two jobs here. Work out which one the user wants.
 
@@ -21,12 +21,18 @@ Rules for this job:
 - Never edit `aeronot/rules.py` to make a design pass. A user's own limits go in the design's `requirements` block, and you say they were changed.
 - Always mention guessed inputs, and what was not checked if they are close to building or flying.
 - This is for early design. It is not a flight clearance.
+- The user can see a design in 3D by opening its file on the web page (the Open button). Send them the file if they want that.
 - Commit a design file only if the user asks to keep it.
 
 ## Job 2: changing the software
 
 - Work in small sprints from `docs/BACKLOG.md`. Update it in the same pull request.
 - `aeronot/spec.py` reads the design, `physics.py` calculates, `rules.py` holds every limit and error band, `referee.py` decides, `report.py` prints.
+- The web page is `web/` (plain HTML, CSS and JavaScript, no framework). `aeronot/api.py` is its only way into the engine. `web/worker.js` runs the engine in Pyodide off the main thread. The page never calculates an aerodynamic number itself.
+- After a page or engine change: `python scripts/build_site.py`, then `python scripts/smoke.py` if Playwright is available.
+- A new design field goes in `spec.py`, `docs/SPEC.md` and `web/fields.json`. Put text from a design on the page with `textContent` only, because designs arrive from shared links.
+- Pushing to `main` publishes the live site once the repository is public. Ask the owner first.
+- A solver version bump changes `requirements.txt` and `requirements-web.txt` together.
 - Run `pip install -r requirements-dev.txt` and `python -m pytest -q` before every commit.
 - A new physics feature needs a test against outside evidence: tunnel data or a hand calculation. A changed error band needs its source in the comment.
 - Don't use the airfoil model's own confidence score as a gate. It stays high after the stall, where lift is about 60% wrong (`test_model_is_confidently_wrong_after_stall`).

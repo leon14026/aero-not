@@ -6,6 +6,12 @@ Describe an aircraft and get one of three answers: **PASS**, **FAIL** or **CAN'T
 
 "CAN'T SAY" is the point. Aerodynamic models give a confident number even where they are wrong, so every check here has an error range, and a design that only passes inside that range does not pass.
 
+## Use it in the browser
+
+Live page: https://leon14026.github.io/aero-not/ (once published). Fill in the form, or load an example. The solver runs on your own device, with no account, no install and no graphics card. The first visit downloads about 48 MB.
+
+**Save** gives you a design file that a Claude chat can read, and **Open** reads one back.
+
 ## Use it with Claude
 
 1. Fork or copy this repository.
@@ -23,6 +29,19 @@ python -m aeronot stress examples/trainer.json
 ```
 
 `check` judges one design. `stress` repeats it for a fixed set of bad days: heavier, slower, balance point moved, thinner air. Tested on Python 3.13. No graphics card needed.
+
+## Publish your own copy
+
+1. Fork the repository and keep it public.
+2. In **Settings > Pages**, set **Source** to **GitHub Actions**.
+3. In the **Actions** tab, allow workflows, then run **Publish to GitHub Pages**.
+
+To build it on your own computer:
+
+```
+python scripts/build_site.py
+python -m http.server -d dist 8000
+```
 
 ## What it checks
 
@@ -51,4 +70,4 @@ Small aircraft fly at far lower Reynolds numbers, where errors are likely larger
 
 ## Built on
 
-[AeroSandbox](https://github.com/peterdsharpe/AeroSandbox) and [NeuralFoil](https://github.com/peterdsharpe/NeuralFoil) by Peter Sharpe. The tunnel data comes from [NASA's Turbulence Modeling Resource](https://tmbwg.github.io/turbmodels/naca0012_val.html).
+[AeroSandbox](https://github.com/peterdsharpe/AeroSandbox) and [NeuralFoil](https://github.com/peterdsharpe/NeuralFoil) by Peter Sharpe. The web page also uses [Pyodide](https://pyodide.org), [CasADi](https://web.casadi.org), [SciPy](https://scipy.org) and the [Barlow](https://github.com/jpt/barlow) typeface. The tunnel data comes from [NASA's Turbulence Modeling Resource](https://tmbwg.github.io/turbmodels/naca0012_val.html).

@@ -1,0 +1,35 @@
+"""The one door the web page uses. Text in, JSON text out, same engine as the command line."""
+import json
+
+from . import physics, referee, report, spec
+
+
+def handle(kind, text):
+    try:
+        if kind == "outline":
+            names = json.loads(text)
+            return json.dumps({"ok": True, "outlines": {n: outline(n) for n in names}})
+        d = spec.parse(json.loads(text))
+        if kind == "check":
+            r = referee.check(d)
+            return json.dumps({"ok": True, "result": r, "report": report.render(r)})
+        if kind == "stress":
+            rows = referee.stress(d)
+            return json.dumps({"ok": True, "report": report.render_stress(d["name"], rows),
+                               "rows": [{"scenario": t, "verdict": r["verdict"], "outside_model": r["outside_model"],
+                                         "checks": r["checks"]} for t, r in rows]})
+    except json.JSONDecodeError as e:
+        return json.dumps({"ok": False, "problems": [f"Not valid JSON: line {e.lineno}, {e.msg}."], "questions": []})
+    except spec.SpecError as e:
+        return json.dumps({"ok": False, "problems": e.problems, "questions": e.questions})
+    raise ValueError(f"Unknown request: {kind}")
+
+
+def outline(name):
+    """Airfoil shape for drawing, as [x, y] points on a chord of 1. None if the name is unknown."""
+    try:
+        points = physics.airfoil(str(name).strip().lower()).coordinates
+    except spec.SpecError:
+        return None
+    step = max(1, len(points) // 60)
+    return [[round(float(x), 4), round(float(y), 4)] for x, y in points[::step]]

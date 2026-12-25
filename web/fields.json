@@ -1,0 +1,38 @@
+[
+  {"title": "Flight", "fields": [
+    {"key": "mass_kg", "label": "All-up mass", "unit": "kg", "step": 0.1},
+    {"key": "cruise_speed_ms", "label": "Cruise speed", "unit": "m/s", "step": 0.5},
+    {"key": "cg_x_m", "label": "Balance point", "unit": "m", "step": 0.005, "hint": "Centre of gravity, measured back from the front edge of the wing root"},
+    {"key": "altitude_m", "label": "Altitude", "unit": "m", "step": 100, "optional": true, "default": 0}
+  ]},
+  {"title": "Wing", "fields": [
+    {"key": "wing.span_m", "label": "Span, tip to tip", "unit": "m", "step": 0.05},
+    {"key": "wing.root_chord_m", "label": "Chord at the root", "unit": "m", "step": 0.01, "hint": "Front to back, where the wing meets the body"},
+    {"key": "wing.tip_chord_m", "label": "Chord at the tip", "unit": "m", "step": 0.01},
+    {"key": "wing.airfoil", "label": "Airfoil", "text": true, "hint": "A NACA number such as naca2412, or a UIUC database name such as clarky"},
+    {"key": "wing.incidence_deg", "label": "Mounting angle", "unit": "deg", "step": 0.5, "optional": true, "default": 0, "hint": "Nose-up angle of the wing on the body"},
+    {"key": "wing.washout_deg", "label": "Washout", "unit": "deg", "step": 0.5, "optional": true, "default": 0, "hint": "How far the tip is twisted nose-down"},
+    {"key": "wing.sweep_deg", "label": "Sweep", "unit": "deg", "step": 1, "optional": true, "default": 0},
+    {"key": "wing.dihedral_deg", "label": "Dihedral", "unit": "deg", "step": 1, "optional": true, "default": 0, "hint": "Upward tilt of each wing half"}
+  ]},
+  {"title": "Tail", "fields": [
+    {"key": "tail.span_m", "label": "Span, tip to tip", "unit": "m", "step": 0.05},
+    {"key": "tail.chord_m", "label": "Chord", "unit": "m", "step": 0.01},
+    {"key": "tail.x_m", "label": "Distance behind wing", "unit": "m", "step": 0.05, "hint": "Front edge of the wing root to front edge of the tail"},
+    {"key": "tail.incidence_deg", "label": "Mounting angle", "unit": "deg", "step": 0.5, "optional": true, "default": 0},
+    {"key": "tail.z_m", "label": "Height above wing", "unit": "m", "step": 0.05, "optional": true, "default": 0},
+    {"key": "tail.airfoil", "label": "Airfoil", "text": true, "optional": true, "default": "naca0012"}
+  ]},
+  {"title": "Thrust and drag", "closed": true, "fields": [
+    {"key": "thrust_n", "label": "Thrust at cruise", "unit": "N", "step": 1, "optional": true, "hint": "Fill this in to check thrust"},
+    {"key": "extra_drag_area_m2", "label": "Body drag area", "unit": "m2", "step": 0.001, "optional": true, "hint": "Drag coefficient times area for everything but wing and tail. Without it, thrust can fail but not pass"}
+  ]},
+  {"title": "Your own limits", "closed": true, "fields": [
+    {"key": "requirements.max_stall_speed_ms", "label": "Highest stall speed", "unit": "m/s", "step": 0.5, "optional": true},
+    {"key": "requirements.speed_ratio_min", "label": "Lowest cruise / stall", "unit": "x", "step": 0.1, "optional": true, "default": 1.3},
+    {"key": "requirements.gust_ms", "label": "Gust to survive", "unit": "m/s", "step": 0.5, "optional": true, "default": 3},
+    {"key": "requirements.static_margin_min_pct", "label": "Least static margin", "unit": "%", "step": 1, "optional": true, "default": 5},
+    {"key": "requirements.static_margin_max_pct", "label": "Most static margin", "unit": "%", "step": 1, "optional": true, "default": 30},
+    {"key": "requirements.thrust_ratio_min", "label": "Lowest thrust / drag", "unit": "x", "step": 0.1, "optional": true, "default": 1.5}
+  ]}
+]

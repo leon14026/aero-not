@@ -2,7 +2,7 @@
 
 Short sprints. Each one ends with something usable.
 
-## Sprint 1: check a design from a chat (this version, 0.1)
+## Sprint 1: check a design from a chat (0.1, done)
 
 - [x] Design file with clear questions for anything missing
 - [x] Five checks with error ranges and three verdicts
@@ -10,11 +10,13 @@ Short sprints. Each one ends with something usable.
 - [x] Instructions for Claude in `CLAUDE.md`
 - [x] Tests against NASA tunnel data and a hand calculation
 
-## Sprint 2: the web page
+## Sprint 2: the web page (0.2, this version)
 
-- [ ] Same engine in the browser through Pyodide, no graphics card needed
-- [ ] Form, verdict, and a 3D view of the aircraft
-- [ ] Open and save the same design file the chat uses
+- [x] Same engine in the browser through Pyodide, no graphics card needed
+- [x] Form, verdict, and a 3D view of the aircraft
+- [x] Open and save the same design file the chat uses
+- [x] Share a design as a link
+- [ ] Owner: try it on his own laptop and phone
 
 ## Sprint 3: measured error ranges
 
