@@ -10,7 +10,7 @@ import sys
 import numpy as np
 import pytest
 
-from aeronot import airflow, analysis, api, flight, physics, referee, report, rules, spec
+from aeronot import airflow, analysis, api, flight, physics, power, referee, report, rules, spec
 from aeronot.rules import CANT, CATASTROPHIC, DYNAMIC, PASS, SLUGGISH
 
 ROOT = pathlib.Path(__file__).parent.parent
@@ -623,7 +623,7 @@ def test_page_gets_an_explanation_for_bad_input(text):
 
 def test_form_has_every_field_with_the_right_default():
     fields = {f["key"]: f for g in json.loads((ROOT / "web/fields.json").read_text()) for f in g["fields"]}
-    assert set(fields) == set(spec.REQUIRED) | set(spec.REQUIRED_TEXT) | set(spec.OPTIONAL) | set(spec.NO_DEFAULT) | {"tail.airfoil"}
+    assert set(fields) == set(spec.REQUIRED) | set(spec.REQUIRED_TEXT) | set(spec.OPTIONAL) | set(spec.NO_DEFAULT) | {"tail.airfoil", "power.prop_make"}
     for k, (_, _, default) in spec.OPTIONAL.items():
         assert fields[k]["default"] == default
     for k, default in rules.DEFAULTS.items():
@@ -917,7 +917,8 @@ def test_the_analysis_agrees_with_the_checker_at_cruise():
         assert a["drag"][1][i] == pytest.approx(n["drag_n"], rel=0.015)
         check = next((c for c in referee.check(d)["checks"] if c["key"] == "thrust"), None)
         if check and check["low"]:
-            assert [d["thrust_n"] / a["drag"][k][i] for k in (2, 0)] == pytest.approx([check["low"], check["high"]], rel=0.03)
+            push = power.available(d, d["cruise_speed_ms"], n["air_density_kg_m3"]) if d["power.motor_kv"] else (d["thrust_n"],) * 3
+            assert [push[0] / a["drag"][2][i], push[2] / a["drag"][0][i]] == pytest.approx([check["low"], check["high"]], rel=0.03)
 
 
 def test_drag_parts_follow_the_hand_calculation():
@@ -950,3 +951,85 @@ def test_analyze_on_the_page_and_the_command_line():
     assert "Farthest glide" in run("analyze", "examples/trainer.json").stdout
     stalled = json.loads(api.handle("analyze", json.dumps(TRAINER | {"mass_kg": 40})))
     assert not stalled["ok"] and "past its stall" in stalled["problems"][0]
+
+
+# --- Motor, propeller and battery ---
+
+MOTOR = {"prop_diameter_in": 10, "prop_pitch_in": 5.5, "prop_make": "apc", "motor_kv": 900, "motor_resistance_ohm": 0.082,
+         "motor_no_load_a": 1.2, "battery_cells": 4, "battery_mah": 3300}
+
+
+def powered(**change):
+    return {k: v for k, v in TRAINER.items() if k != "thrust_n"} | {"power": MOTOR | change}
+
+
+@pytest.mark.parametrize("size, pitch, volts, amps, grams", [
+    (10, 5.5, 14.79, 29.81, 1976), (11, 5.5, 14.72, 34.23, 2216), (12, 6, 11.05, 27.02, 1720), (13, 6.5, 10.96, 32.64, 1953)])
+def test_full_throttle_matches_the_motor_makers_test_stand(size, pitch, volts, amps, grams):
+    """T-Motor AT2814 KV900 with APC propellers, 100% throttle. The model was not tuned to these."""
+    drive = power.Drive(spec.parse(powered(prop_diameter_in=size, prop_pitch_in=pitch)), 1.2)
+    thrust, current, _ = (float(x[0]) for x in drive.full(0.0, volts=volts, battery=False))
+    assert thrust / physics.G * 1000 == pytest.approx(grams, rel=0.07)
+    assert 0.95 < current / amps < 1.25  # errs towards more current
+
+
+def test_the_propeller_formula_behaves():
+    j = np.linspace(0, 0.6, 61)
+    ct, cp = power.coefficients(j, 0.6)
+    assert (np.diff(ct) < 0).all() and (cp > 0).all()
+    efficiency = j * ct / cp
+    assert 0.6 < efficiency.max() < 0.75  # wind tunnel values for a 10x6 are 0.63 to 0.72
+    ideal = 2 / (1 + np.sqrt(1 + 8 * ct[1:] / (math.pi * j[1:] ** 2)))  # no propeller can beat momentum theory
+    assert (efficiency[1:] < ideal).all()
+
+
+def test_holding_thrust_adds_up():
+    drive = power.Drive(spec.parse(powered()), 1.225)
+    watts, amps, throttle, turns = (float(x) for x in drive.cruise(15.0, 3.0))
+    thrust, torque = drive.prop(15.0, turns)
+    assert thrust == pytest.approx(3.0, rel=1e-6)
+    shaft = float(torque) * 2 * math.pi * turns
+    volts = turns * 60 / 900 + amps * 0.082
+    assert volts * amps == pytest.approx(shaft + amps ** 2 * 0.082 + 1.2 * turns * 60 / 900, rel=1e-6)  # shaft + heat + idle
+    assert 3.0 * 15 < shaft < volts * amps < watts and 0 < throttle < 1
+
+
+def test_flight_time_is_charge_over_power():
+    d = spec.parse(powered())
+    t = analysis.study(d, physics.analyse(d))["motor"]
+    c = t["cruise"]
+    assert c["minutes"][1] == pytest.approx(60 * 0.8 * 3.3 * 14.8 / c["watts"])
+    assert c["km"][1] == pytest.approx(c["minutes"][1] * 60 * d["cruise_speed_ms"] / 1000)
+    assert c["minutes"][0] < c["minutes"][1] < c["minutes"][2] and t["top_speed"][0] < t["top_speed"][1] < t["top_speed"][2]
+    assert t["longest"]["value"][1] >= c["minutes"][1] and t["farthest"]["value"][1] >= c["km"][1]
+    n = physics.analyse(d)
+    assert t["longest"]["speed"] >= 1.3 * n["stall_speed_ms"] - 0.2  # never recommends flying close to the stall
+    bigger = spec.parse(powered(battery_mah=6600))
+    assert analysis.study(bigger, n)["motor"]["cruise"]["minutes"][1] == pytest.approx(2 * c["minutes"][1], rel=0.03)
+
+
+def test_the_thrust_check_uses_the_motor():
+    thrust = lambda raw: next(c for c in referee.check(spec.parse(raw))["checks"] if c["key"] == "thrust")
+    apc, other = thrust(powered()), thrust(powered(prop_make="other"))
+    assert apc["words"] == "Pass" and apc["best"] == other["best"]
+    assert other["high"] - other["low"] > 1.5 * (apc["high"] - apc["low"])
+    assert thrust(powered(battery_cells=1))["verdict"] != PASS
+
+
+def test_motor_mistakes_are_explained():
+    for raw, said in ((powered() | {"thrust_n": 10}, "already set the thrust"), (powered(prop_diameter_in=20, prop_pitch_in=10), "outside what the propeller formula covers"),
+                      (powered(prop_diameter_in=7, prop_pitch_in=10), "swapped"), (powered(prop_make="graupner"), "apc or other"), (powered(battery_cells=3.5), "whole number")):
+        with pytest.raises(spec.SpecError) as e:
+            spec.parse(raw)
+        assert any(said in p for p in e.value.problems), (said, e.value.problems)
+    with pytest.raises(spec.SpecError) as e:
+        spec.parse({**TRAINER, "thrust_n": None, "power": {"motor_kv": 900}})
+    assert len(e.value.questions) == 6
+    hot = spec.parse(powered(motor_max_a=20))
+    assert analysis.study(hot, physics.analyse(hot))["motor"]["still"]["too_much"]
+
+
+def test_the_game_flies_with_the_motor():
+    model = json.loads(api.handle("fly", json.dumps(powered())))["model"]
+    assert "thrust at different speeds" not in model["guesses"] and model["thrust_curve"][0][1] > model["thrust"]
+    assert game(powered(), HANDS_OFF)["worst"] < 0.35

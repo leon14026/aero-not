@@ -33,6 +33,18 @@
     {"key": "body_depth_m", "label": "Body depth", "unit": "m", "step": 0.01, "optional": true, "hint": "Tallest part of the body, without wing or fin. Needed with a fin, because the body works against it"},
     {"key": "pitch_inertia_kg_m2", "label": "Pitch inertia", "unit": "kg m2", "step": 0.001, "optional": true, "hint": "Only if you measured it or have it from CAD. Otherwise it is estimated from the length"}
   ]},
+  {"title": "Motor, propeller, battery", "closed": true, "fields": [
+    {"key": "power.prop_diameter_in", "label": "Propeller diameter", "unit": "in", "step": 0.5, "optional": true, "hint": "Fill in this block to get thrust, flight time and top speed. In 10x6, this is the 10"},
+    {"key": "power.prop_pitch_in", "label": "Propeller pitch", "unit": "in", "step": 0.5, "optional": true, "hint": "In 10x6, this is the 6"},
+    {"key": "power.prop_make", "label": "Propeller make", "text": true, "optional": true, "default": "other", "hint": "Type apc if it is an APC. Other makes get wider ranges, because the same printed size can pull very differently"},
+    {"key": "power.motor_kv", "label": "Motor Kv", "unit": "rpm/V", "step": 10, "optional": true},
+    {"key": "power.motor_resistance_ohm", "label": "Motor resistance", "unit": "ohm", "step": 0.001, "optional": true, "hint": "From the data sheet. 82 milliohm is 0.082"},
+    {"key": "power.motor_no_load_a", "label": "No-load current", "unit": "A", "step": 0.1, "optional": true, "hint": "Also called idle current"},
+    {"key": "power.motor_max_a", "label": "Motor current limit", "unit": "A", "step": 1, "optional": true},
+    {"key": "power.motors", "label": "Number of motors", "unit": "", "step": 1, "optional": true, "default": 1},
+    {"key": "power.battery_cells", "label": "Battery cells (S)", "unit": "", "step": 1, "optional": true},
+    {"key": "power.battery_mah", "label": "Battery capacity", "unit": "mAh", "step": 100, "optional": true}
+  ]},
   {"title": "Thrust and drag", "closed": true, "fields": [
     {"key": "thrust_n", "label": "Thrust at cruise", "unit": "N", "step": 1, "optional": true, "hint": "Fill this in to check thrust"},
     {"key": "extra_drag_area_m2", "label": "Body drag area", "unit": "m2", "step": 0.001, "optional": true, "hint": "Drag coefficient times area for everything but wing and tail. Without it, thrust can fail but not pass"}

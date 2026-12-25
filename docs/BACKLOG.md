@@ -92,12 +92,19 @@ Short sprints. Each one ends with something usable.
 - [x] Where the balance point may sit, how much each part matters, and how far to move one to fix it
 - [ ] Guessed weights should widen the ranges, not only be listed
 
-## Sprint 16: analyze (0.12, this version)
+## Sprint 16: analyze (0.12, done)
 
 - [x] Speed sweep: drag, power, best glide and longest flight, with ranges
 - [x] Where the wing stalls first, and how close each part is at any speed
 - [x] Airfoil curves at the design's own Reynolds numbers, with what tunnel tests found
-- [ ] Motor, propeller and battery: flight time and top speed
+
+## Sprint 17: motor, propeller, battery (0.13, this version)
+
+- [x] Thrust at any speed from the propeller, motor and battery, used by the thrust check and the game
+- [x] Flight time, distance and top speed, with ranges
+- [x] Checked against wind tunnel propellers and a motor maker's test stand (docs/PROPULSION.md)
+- [ ] A list of common motors to pick from
+- [ ] Propellers over 14 inch, and three blades
 - [ ] Offline CFD to correct body drag and the join between wing and body
 
 ## Next: the ranges still marked ASSUMED
@@ -112,5 +119,4 @@ Short sprints. Each one ends with something usable.
 - [ ] OpenVSP (NASA) as a second opinion: disagreement becomes Can't say
 - [ ] Rolling, weaving (Dutch roll) and slow spiral turns, including a fin that is too large
 - [ ] Colour the wing by how close each part is to stalling
-- [ ] Propeller and battery: flight time
 - [ ] Design search: find a better wing for a mission

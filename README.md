@@ -32,6 +32,8 @@ How it answers angle, slip, roll and turn comes from the same solver as the labe
 
 **Analyze** takes one design through every speed: drag and what causes it, power, the best glide and longest-flight speeds, where the wing stalls first, and the airfoil's own curves. Move the speed slider and everything follows. On the command line: `python -m aeronot analyze designs/<name>.json`.
 
+Fill in the motor, propeller and battery and it adds flight time, distance and top speed. How accurate that is: [docs/PROPULSION.md](docs/PROPULSION.md).
+
 ## Parts list
 
 List the parts with their weights and places, and Aeronaut works out the mass, balance point and pitch inertia, shows how much each part matters, and says how far to move one if the balance is off. See `examples/parts_list.json`.
@@ -119,7 +121,7 @@ The referee's ranges for airfoil lift and drag cover these results. Details are 
 
 ## Built on
 
-[AeroSandbox](https://github.com/peterdsharpe/AeroSandbox) and [NeuralFoil](https://github.com/peterdsharpe/NeuralFoil) by Peter Sharpe. The web page also uses [Pyodide](https://pyodide.org), [CasADi](https://web.casadi.org), [SciPy](https://scipy.org) and the [Barlow](https://github.com/jpt/barlow) typeface. The tunnel data comes from [NASA's Turbulence Modeling Resource](https://tmbwg.github.io/turbmodels/naca0012_val.html). The error ranges use measurements produced under the [UIUC Low-Speed Airfoil Test program](https://m-selig.ae.illinois.edu/uiuc_lsat.html).
+[AeroSandbox](https://github.com/peterdsharpe/AeroSandbox) and [NeuralFoil](https://github.com/peterdsharpe/NeuralFoil) by Peter Sharpe. The web page also uses [Pyodide](https://pyodide.org), [CasADi](https://web.casadi.org), [SciPy](https://scipy.org) and the [Barlow](https://github.com/jpt/barlow) typeface. The tunnel data comes from [NASA's Turbulence Modeling Resource](https://tmbwg.github.io/turbmodels/naca0012_val.html). The propeller formula was fitted to measurements in the [UIUC Propeller Database](https://m-selig.ae.illinois.edu/props/propDB.html). The error ranges use measurements produced under the [UIUC Low-Speed Airfoil Test program](https://m-selig.ae.illinois.edu/uiuc_lsat.html).
 
 ## Licence
 

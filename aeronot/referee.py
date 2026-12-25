@@ -4,7 +4,7 @@ import json
 import math
 from importlib.metadata import version
 
-from . import __version__, balance, physics, rules
+from . import __version__, balance, physics, power, rules
 
 from .rules import CANT, CATASTROPHIC, DYNAMIC, PASS, SLUGGISH
 
@@ -103,15 +103,18 @@ def check(d):
     add("trim", "Tail angle change to fly level", "deg", t - rules.TRIM_BAND_DEG, t, t + rules.TRIM_BAND_DEG,
         note="" if n["drag_n"] == n["drag_n"] else  # NaN: no steady flight to work out drag for
         "No realistic tail angle keeps this design level at this speed, so its drag was not worked out.")
-    if d["thrust_n"] is not None:
-        ratio = d["thrust_n"] / n["drag_n"]
+    motor = d["power.motor_kv"] is not None
+    if motor or d["thrust_n"] is not None:
+        push = power.available(d, v, n["air_density_kg_m3"]) if motor else (d["thrust_n"],) * 3
+        ratio = push[1] / n["drag_n"]
         known = d["extra_drag_area_m2"] is not None
         friction = rules.blend(rules.AIRFOIL_DRAG, n["reynolds_cruise"])
         drag_low, drag_high = (n["drag_induced_n"] * rules.INDUCED_DRAG[i] + n["drag_friction_n"] * friction[i]
                                + n["drag_body_n"] * rules.BODY_DRAG[i] for i in (0, 1))
-        add("thrust", "Thrust vs cruise drag", "x", d["thrust_n"] / drag_high if known else 0.0, ratio,
-            d["thrust_n"] / drag_low,
-            note="" if known else "Fuselage drag was not given, so this check cannot pass.")
+        add("thrust", "Thrust vs cruise drag", "x", push[0] / drag_high if known else 0.0, ratio,
+            push[2] / drag_low,
+            note=(f"Full throttle gives about {push[1]:.3g} N at this speed, likely {push[0]:.3g} to {push[2]:.3g}." if motor else "")
+            + ("" if known else (" " if motor else "") + "Fuselage drag was not given, so this check cannot pass."))
 
     move = physics.motion(d, n)
     if move:

@@ -53,7 +53,7 @@ function flatten(o, prefix = "", out = {}) {
 function nested() {
   const out = {}, listed = parts.length ? { parts } : {};
   for (const [k, v] of Object.entries({ name: $("name").value.trim() || undefined, ...design, ...extras, ...listed })) {
-    if (parts.length && FROM_PARTS.includes(k)) continue;
+    if ((parts.length && FROM_PARTS.includes(k)) || (k === "thrust_n" && powered())) continue;
     if (v === undefined || v === "" || (Array.isArray(v) && !v.length)) continue;
     const dot = k.indexOf(".");
     if (dot < 0) out[k] = v; else (out[k.slice(0, dot)] ??= {})[k.slice(dot + 1)] = v;
@@ -123,6 +123,7 @@ function buildForm(groups) {
 
 // --- The parts list ---
 const FROM_PARTS = ["mass_kg", "cg_x_m"];
+const powered = () => Object.keys(design).some((k) => k.startsWith("power.") && design[k] !== undefined && design[k] !== "");
 function drawParts() {
   const cell = (p, key, label, unit, scale, step) => {
     const input = make("input", { type: "number", step: "any", value: Number.isFinite(p[key]) ? Number((p[key] * scale).toPrecision(6)) : "" });
@@ -170,6 +171,10 @@ let timer = 0, version = 0, busy = false;
 function changed() {
   version++;
   $("verdict").classList.add("stale");
+  const motor = powered(), push = inputs.thrust_n.input; // the motor sets the thrust while it is filled in
+  inputs.thrust_n.guess.disabled = push.disabled = motor;
+  push.placeholder = motor ? "motor" : "";
+  push.value = motor ? "" : design.thrust_n ?? "";
   try { localStorage.setItem(STORE, file()); } catch { /* private window */ }
   drawing();
   air = null;

@@ -35,5 +35,5 @@ export function chart({ label, lines, band = null, marks = [], level = null, uni
   return { svg: s, move(v, points = []) {
     cursor.setAttribute("x1", x(v)); cursor.setAttribute("x2", x(v)); cursor.setAttribute("visibility", "visible");
     dots.replaceChildren(...points.map((p) => svg("circle", { cx: x(v), cy: y(p), r: 5, fill: "#16324a", stroke: "#fff", "stroke-width": 1.5 })));
-  } };
+  }, hide() { cursor.setAttribute("visibility", "hidden"); dots.replaceChildren(); } };
 }

@@ -10,7 +10,7 @@ import math
 import aerosandbox as asb
 import numpy as np
 
-from . import physics, rules
+from . import physics, power, rules
 
 ELEVATOR_DEG = 9.0      # full stick, as the same push as turning the whole tail this far
 ROLL_FULL = 0.09        # wing tip speed / flight speed at full aileron: a lively trainer
@@ -86,7 +86,14 @@ def model(d, n):
         guesses.append("the drag of the body")
     total = (n["drag_n"] / q if n["drag_n"] == n["drag_n"] else induced + 0.03) + body
     per_lift = induced / max(lift ** 2, 0.02)
-    thrust = d["thrust_n"]
+    thrust, curve = d["thrust_n"], None
+    if d["power.motor_kv"] is not None:
+        drive, rho = power.Drive(d, n["air_density_kg_m3"]), n["air_density_kg_m3"]
+        speeds = np.linspace(0, 2.5 * d["cruise_speed_ms"], 26)
+        curve = [[float(a), float(b)] for a, b in zip(speeds, drive.full(speeds)[0] * drive.motors)]
+        thrust = max(power.available(d, d["cruise_speed_ms"], rho)[1], 0.01)
+        guesses.remove("thrust at different speeds")
+        guesses += power.limits(d)[1]
     if thrust is None:
         thrust = 3 * total * q
         guesses.append("the motor, sized at three times cruise drag")
@@ -94,7 +101,7 @@ def model(d, n):
         "name": d["name"], "mass": d["mass_kg"], "gravity": physics.G, "density": n["air_density_kg_m3"],
         "area": s, "chord": c, "span": b, "inertia": [roll, pitch, roll + pitch],
         "cruise_speed": d["cruise_speed_ms"], "stall_speed": n["stall_speed_ms"],
-        "alpha": math.radians(alpha), "trim": trim, "thrust": thrust, "throttle": min(1.0, total * q / thrust),
+        "alpha": math.radians(alpha), "trim": trim, "thrust": thrust, "thrust_curve": curve, "throttle": min(1.0, total * q / thrust),
         "CL_0": base[0] + per_tail[0] * trim, "CL_alpha": math.degrees(per_angle[0]), "CL_max": n["cl_max"],
         "Cm_0": base[1] + per_tail[1] * trim, "Cm_alpha": math.degrees(per_angle[1]),
         "CD_0": max(total - per_lift * lift ** 2, 0.008), "CD_lift": per_lift,

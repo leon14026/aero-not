@@ -71,7 +71,8 @@ with sync_playwright() as p:
     before = page.inner_text("#now")
     page.focus("#speed")
     page.keyboard.press("ArrowLeft")
-    if page.inner_text("#now") == before or page.locator(".chart svg").count() != 6:
+    print("motor:", " ".join(page.inner_text("#motorFacts").split())[:150])
+    if page.inner_text("#now") == before or page.locator(".chart svg").count() != 8:
         errors.append("the analysis is missing a chart, or the speed slider does nothing")
     page.goto(page.url.split("analyze.html")[0])
     page.wait_for_selector(".check", timeout=120_000)
