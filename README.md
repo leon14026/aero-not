@@ -53,6 +53,13 @@ python scripts/build_site.py
 python -m http.server -d dist 8000
 ```
 
+## Take a design further
+
+- **3D modelling:** `python scripts/export_cad.py examples/trainer.json out` writes a STEP file of the wing, tail and fin for any CAD program. In a Claude chat with 3D Builds, ask Claude to bring the design in. Weight, balance point and pitch inertia from the finished model can go back into the design file, in place of guesses.
+- **Second opinion:** [docs/ANSYS.md](docs/ANSYS.md) is a step-by-step benchmark against Ansys Fluent.
+
+Both need `pip install -r requirements-cad.txt`.
+
 ## What it checks
 
 | Check | Question |

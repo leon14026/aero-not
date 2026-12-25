@@ -14,6 +14,7 @@ There are two jobs here. Work out which one the user wants.
 6. Explain the result: the label first, in plain words, then the check that decided it, then one or two changes worth trying.
 7. Run `python -m aeronot stress designs/<name>.json` when a design passes, or when they ask what could go wrong.
 8. To suggest a change, copy the file, edit it, run it, and show before and after. Never describe an improvement you have not run.
+9. If they want to see it, build it or get real weights, and you have a 3D modelling tool (such as Claude's 3D Builds), see "Handing a design to 3D modelling" below.
 
 Rules for this job:
 
@@ -24,6 +25,13 @@ Rules for this job:
 - This is for early design. It is not a flight clearance.
 - The user can see a design in 3D by opening its file on the web page (the Open button). Send them the file if they want that.
 - Commit a design file only if the user asks to keep it.
+
+### Handing a design to 3D modelling
+
+- Out: `pip install -r requirements-cad.txt`, then `python scripts/export_cad.py designs/<name>.json out`. Bring `<name>-aircraft.step` into the 3D tool. It holds the wing, tail and fin in millimetres; x points back from the front edge of the wing root, z is up.
+- Keep the wing, tail and fin exactly as exported, or the check no longer describes the model. Change them in the design file and export again.
+- Back: when the model has a body and real parts, copy its total mass to `mass_kg`, its balance point to `cg_x_m`, its pitch inertia about the balance point to `pitch_inertia_kg_m2`, and its size to `length_m` and `body_depth_m`. Convert to metres and kilograms. Take those fields out of `"assumed"` only if they came from real parts, not placeholder blocks. Then run the check again and say what changed.
+- A 3D tool's strength result is separate. Aeronaut does not check structure.
 
 ## Job 2: changing the software
 
