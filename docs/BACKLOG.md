@@ -81,10 +81,22 @@ Short sprints. Each one ends with something usable.
 
 - [x] The browser keeps its own copy of Python and the solver, so a refresh or a new version of the site does not download them again
 
-## Sprint 14: compare (0.10, this version)
+## Sprint 14: compare (0.10, done)
 
 - [x] Two designs side by side: the same pull, gust, roll and take-off, and every check
 - [x] Before and after: the checker's Compare button keeps the first design and replaces the second
+
+## Sprint 15: parts list (0.11, this version)
+
+- [x] Parts list instead of a typed-in mass and balance point, on the page, in design files and from 3D models
+- [x] Where the balance point may sit, how much each part matters, and how far to move one to fix it
+- [ ] Guessed weights should widen the ranges, not only be listed
+
+## Next: an analyzer
+
+- [ ] Speed sweep: lift, drag, power needed, best glide and best endurance speed, with ranges
+- [ ] Where the wing stalls first, and how close each part is
+- [ ] Airfoil polars at the design's own Reynolds numbers, against tunnel data where it exists
 
 ## Next: the ranges still marked ASSUMED
 

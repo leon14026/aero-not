@@ -16,6 +16,7 @@ import base64
 import json
 import math
 import pathlib
+import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -209,6 +210,26 @@ def weights(parts):
     return total, centre, float(about[0, 0] + about[2, 2])
 
 
+def part_list(parts, most=14):
+    """The model's parts as a weight list. Left and right halves are joined, and the lightest parts are put together."""
+    rows = {}
+    whole = lambda name: re.sub(r"(\[\d+\]|[_ -](left|right|l|r))$", "", name, flags=re.I) or name
+    for name in dict.fromkeys(whole(p[0]) for p in parts):
+        some = [p for p in parts if whole(p[0]) == name and p[1] > 0]
+        if some:
+            kg, centre, inertia = weights(some)
+            rows[name] = [kg, centre[0], inertia]
+    ranked = sorted(rows.items(), key=lambda r: -r[1][0])
+    keep, rest = (ranked, []) if len(ranked) <= most else (ranked[:most - 1], ranked[most - 1:])
+    if rest:
+        kg = sum(v[0] for _, v in rest)
+        x = sum(v[0] * v[1] for _, v in rest) / kg
+        keep = keep + [("small parts", [kg, x, sum(v[2] + v[0] * (v[1] - x) ** 2 for _, v in rest)])]
+    # A bar of this length has the same pitch inertia as the part itself.
+    return [{"name": n.replace("_", " ").capitalize(), "mass_kg": round(kg, 5), "x_m": round(float(x), 4) + 0.0,
+             "length_m": round(math.sqrt(12 * max(i, 0) / kg), 4)} for n, (kg, x, i) in keep]
+
+
 def design(parts, speed, name=None, thrust=None, airfoil=None, real=False, drag_area=None):
     """(design file as a dict, notes for the person)"""
     parts, notes, unsure = turn(parts), [], []
@@ -232,9 +253,9 @@ def design(parts, speed, name=None, thrust=None, airfoil=None, real=False, drag_
     half = wing["end"]
     sweep = math.degrees(math.atan2(wing["tip_front"][0] - wing["front"][0], half))
     dihedral = math.degrees(math.atan2(wing["tip_front"][1] - wing["front"][1], half))
-    kg, centre, inertia = weights(parts)
+    inertia = weights(parts)[2]
     everything = np.concatenate([t for _, _, t, _ in parts])
-    out = {"name": name or "3D model", "mass_kg": r(kg), "cruise_speed_ms": speed, "cg_x_m": r(centre[0]),
+    out = {"name": name or "3D model", "parts": part_list(parts), "cruise_speed_ms": speed,
            "length_m": r(everything[..., 0].max() - everything[..., 0].min(), 3), "pitch_inertia_kg_m2": r(inertia, 5),
            "wing": {"span_m": r(2 * half, 3), "root_chord_m": r(wing["root"]), "tip_chord_m": r(min(wing["tip"], wing["root"])),
                     "airfoil": foil("Wing", wing, airfoil), "incidence_deg": r(wing["angle"], 2),
@@ -264,7 +285,7 @@ def design(parts, speed, name=None, thrust=None, airfoil=None, real=False, drag_
     if real:
         notes.append("Weights: marked as real. Balance point and inertia treat each part as one even material.")
     else:
-        unsure += ["mass_kg", "cg_x_m", "pitch_inertia_kg_m2"]
+        unsure += ["parts", "pitch_inertia_kg_m2"]
         notes.append("Weights: listed as guesses. Use --real-weights once they come from weighed or datasheet parts.")
     if unsure:
         out["assumed"] = unsure

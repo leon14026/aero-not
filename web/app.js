@@ -12,7 +12,7 @@ const tidy = (t) => t.replace("'", "’");
 const num = (x) => (x === null ? "n/a" : Math.abs(x) >= 1000 ? Math.round(x).toLocaleString("en") : String(Number(x.toPrecision(3))));
 const STORE = "aeronaut.design";
 
-let design = {}, inputs = {}, extras = {}, last = null, ready = false, broken = false;
+let design = {}, inputs = {}, extras = {}, parts = [], last = null, ready = false, broken = false;
 const view = createView($("canvas"));
 
 // --- The solver ---
@@ -51,8 +51,9 @@ function flatten(o, prefix = "", out = {}) {
   return out;
 }
 function nested() {
-  const out = {};
-  for (const [k, v] of Object.entries({ name: $("name").value.trim() || undefined, ...design, ...extras })) {
+  const out = {}, listed = parts.length ? { parts } : {};
+  for (const [k, v] of Object.entries({ name: $("name").value.trim() || undefined, ...design, ...extras, ...listed })) {
+    if (parts.length && FROM_PARTS.includes(k)) continue;
     if (v === undefined || v === "" || (Array.isArray(v) && !v.length)) continue;
     const dot = k.indexOf(".");
     if (dot < 0) out[k] = v; else (out[k.slice(0, dot)] ??= {})[k.slice(dot + 1)] = v;
@@ -72,8 +73,11 @@ function load(raw) {
     f.guess.setAttribute("aria-pressed", marked.includes(k));
     if (flat[k] !== undefined && flat[k] !== null) design[k] = flat[k];
   }
+  parts = Array.isArray(flat.parts) ? flat.parts.filter((p) => p && typeof p === "object").map((p) => ({ ...p })) : [];
+  $("partsBox").open = parts.length > 0;
+  drawParts();
   // Fields this page does not know are kept, so the solver can point them out.
-  for (const [k, v] of Object.entries(flat)) if (!inputs[k] && k !== "name" && k !== "assumed") extras[k] = v;
+  for (const [k, v] of Object.entries(flat)) if (!inputs[k] && k !== "parts" && k !== "name" && k !== "assumed") extras[k] = v;
   extras.assumed = marked;
   changed();
 }
@@ -117,6 +121,50 @@ function buildForm(groups) {
   }
 }
 
+// --- The parts list ---
+const FROM_PARTS = ["mass_kg", "cg_x_m"];
+function drawParts() {
+  const cell = (p, key, label, unit, scale, step) => {
+    const input = make("input", { type: "number", step: "any", value: Number.isFinite(p[key]) ? Number((p[key] * scale).toPrecision(6)) : "" });
+    input.addEventListener("input", () => { if (input.value.trim() === "") delete p[key]; else p[key] = Number((Number(input.value) / scale).toPrecision(9)); changed(); });
+    input.addEventListener("keydown", (e) => {
+      const way = { ArrowUp: 1, ArrowDown: -1 }[e.key];
+      if (!way) return;
+      e.preventDefault(); input.value = Number(((Number(input.value) || 0) + way * step).toFixed(4)); input.dispatchEvent(new Event("input"));
+    });
+    return make("label", {}, make("span", { textContent: `${label}, ${unit}` }), input);
+  };
+  $("parts").replaceChildren(...parts.map((p, i) => {
+    const name = make("input", { type: "text", maxLength: 60, value: typeof p.name === "string" ? p.name : "", placeholder: `Part ${i + 1}` });
+    name.setAttribute("aria-label", `Name of part ${i + 1}`);
+    name.addEventListener("input", () => { p.name = name.value; changed(); });
+    const guess = make("button", { type: "button", className: "guess", textContent: "?", title: "Mark this part as a guess" });
+    guess.setAttribute("aria-label", "This part is a guess"); guess.setAttribute("aria-pressed", p.guess === true);
+    guess.addEventListener("click", () => { if (p.guess) delete p.guess; else p.guess = true; guess.setAttribute("aria-pressed", p.guess === true); changed(); });
+    const drop = make("button", { type: "button", className: "guess", textContent: "×", title: "Remove this part" });
+    drop.setAttribute("aria-label", `Remove part ${i + 1}`);
+    drop.addEventListener("click", () => { parts.splice(i, 1); drawParts(); changed(); });
+    return make("div", { className: "part" }, make("div", { className: "who" }, name, guess, drop),
+      make("div", { className: "nums" }, cell(p, "mass_kg", "Weight", "g", 1000, 1), cell(p, "x_m", "Position", "m", 1, 0.005), cell(p, "length_m", "Length", "m", 1, 0.01)));
+  }));
+  for (const k of FROM_PARTS) { // these come from the list while there is one
+    const f = inputs[k];
+    f.input.disabled = f.guess.disabled = parts.length > 0;
+    if (!parts.length) f.input.value = design[k] ?? "";
+  }
+  if (!parts.length) inputs.pitch_inertia_kg_m2.input.placeholder = "";
+}
+$("addPart").addEventListener("click", () => { parts.push({ name: "" }); drawParts(); changed(); $("parts").lastElementChild.querySelector("input").focus(); });
+$("usualParts").addEventListener("click", () => { // names and places from the drawing; the weights are left for the owner
+  const v = (k, d) => (Number.isFinite(design[k]) ? design[k] : d), r = (x) => Number(x.toFixed(3));
+  const chord = v("wing.root_chord_m", 0.25), tail = v("tail.x_m", 0.8), tc = v("tail.chord_m", 0.15), long = v("length_m", tail + tc + chord), nose = Math.max(tail + tc, v("fin.x_m", tail) + v("fin.chord_m", 0)) - long;
+  const have = new Set(parts.map((p) => String(p.name).toLowerCase()));
+  for (const [name, x, length] of [["Wing", chord * 0.42, chord], ["Tail", tail + tc / 2, tc], ["Fin and rudder", v("fin.x_m", tail) + v("fin.chord_m", tc) / 2, v("fin.chord_m", tc)], ["Body", nose + long / 2, long],
+    ["Motor and propeller", nose + 0.03, 0.06], ["Speed controller", nose * 0.6, 0.06], ["Battery", nose * 0.45, 0.12], ["Receiver", chord * 0.3, 0.04], ["Servos", chord, 0.03], ["Landing gear", chord * 0.5, 0.1]])
+    if (!have.has(name.toLowerCase())) parts.push({ name, x_m: r(x), length_m: r(length) });
+  drawParts(); changed();
+});
+
 // --- Checking ---
 let timer = 0, version = 0, busy = false;
 function changed() {
@@ -134,7 +182,7 @@ function drawing() {
     span: v("wing.span_m", 1.5), root: v("wing.root_chord_m", 0.25), tip: v("wing.tip_chord_m", 0.2), airfoil: String(design["wing.airfoil"] || "naca2412").toLowerCase(),
     sweep: v("wing.sweep_deg", 0), dihedral: v("wing.dihedral_deg", 0), incidence: v("wing.incidence_deg", 0), washout: v("wing.washout_deg", 0),
     tailSpan: v("tail.span_m", 0.5), tailChord: v("tail.chord_m", 0.15), tailX: v("tail.x_m", 0.8), tailZ: v("tail.z_m", 0),
-    tailIncidence: v("tail.incidence_deg", 0), tailAirfoil: String(design["tail.airfoil"] || "naca0012").toLowerCase(), cg: v("cg_x_m", 0),
+    tailIncidence: v("tail.incidence_deg", 0), tailAirfoil: String(design["tail.airfoil"] || "naca0012").toLowerCase(), cg: parts.length ? last?.result.balance.cg_x_m ?? 0 : v("cg_x_m", 0),
   };
   Object.assign(g, { finHeight: v("fin.height_m", 0), finChord: v("fin.chord_m", 0), finX: v("fin.x_m", g.tailX) });
   if (g.span > 0 && g.root > 0 && g.tailSpan > 0 && Math.abs(g.sweep) < 80 && Math.abs(g.dihedral) < 80) view.show(g);
@@ -166,6 +214,13 @@ function show(answer) {
   box.replaceChildren();
   for (const f of Object.values(inputs)) { f.error.textContent = ""; f.row.classList.remove("bad"); f.input.removeAttribute("aria-invalid"); }
   last = answer.ok ? answer : null;
+  $("partsError").textContent = "";
+  if (parts.length) {
+    const n = last?.result.balance;
+    for (const [k, value] of [["mass_kg", n?.mass_kg], ["cg_x_m", n?.cg_x_m]]) inputs[k].input.value = value ?? "";
+    inputs.pitch_inertia_kg_m2.input.placeholder = n ? num(n.pitch_inertia_kg_m2) : "";
+    drawing();
+  }
   paint(answer.ok ? answer.loads : null, answer.ok);
   view.neutral(answer.ok ? answer.result.numbers.neutral_point_x_m : null);
   $("npKey").hidden = !answer.ok;
@@ -190,9 +245,10 @@ function show(answer) {
   for (const [k, v] of facts) list.append(make("dt", { textContent: k }), make("dd", { textContent: v }));
   const notes = make("div", {}, make("h3", { textContent: "Not checked" }),
     make("p", { textContent: r.not_checked.join("; ").replace(/^./, (c) => c.toUpperCase()) + "." }));
-  if (r.assumed.length) notes.append(make("p", { className: "guessed", textContent: `Guessed: ${r.assumed.map((k) => (/^(wing|tail|fin)/.exec(k)?.[0] ?? "") + " " + (inputs[k]?.label.toLowerCase() ?? k)).join(", ").replace(/ +/g, " ").trim()}. The label is only as good as these.` }));
+  if (r.assumed.length) notes.append(make("p", { className: "guessed", textContent: `Guessed: ${r.assumed.map((k) => (/^(wing|tail|fin)/.exec(k)?.[0] ?? "") + " " + (inputs[k]?.label.toLowerCase() ?? (k === "parts" ? "some weights in the parts list" : k))).join(", ").replace(/ +/g, " ").trim()}. The label is only as good as these.` }));
   box.append(make("div", { className: "after" }, make("div", {}, make("h3", { textContent: "Key numbers" }), list), notes));
 
+  box.append(balancePanel(r.balance));
   if (r.motion && r.motion.curve.length > 2) {
     const settle = r.motion.settle_s;
     box.append(make("section", { className: "motion" }, make("h3", { textContent: "After a bump" }),
@@ -275,6 +331,13 @@ function showProblems(box, { problems, questions }) {
     if (!f) return other.push(text);
     f.box.open = true; f.row.classList.add("bad"); f.input.setAttribute("aria-invalid", "true"); f.error.textContent = text;
   };
+  const listed = questions.filter((q) => q.startsWith("parts: ")).map((q) => q.slice(7).replace(" weigh, in kg?", " weigh, in grams?")).concat(problems.filter((p) => /^(Part '|The parts )/.test(p)));
+  if (listed.length) {
+    $("partsBox").open = true;
+    $("partsError").textContent = listed.slice(0, 4).join(" ") + (listed.length > 4 ? ` And ${listed.length - 4} more.` : "");
+  }
+  questions = questions.filter((q) => !q.startsWith("parts: "));
+  problems = problems.filter((p) => !listed.includes(p));
   for (const q of questions) { const i = q.indexOf(": "); mark(q.slice(0, i), q.slice(i + 2)); }
   for (const p of problems) {
     const bad = /^Airfoil '(.+?)' was/.exec(p)?.[1]; // the solver names the airfoil, not the field
@@ -284,7 +347,7 @@ function showProblems(box, { problems, questions }) {
   }
   const n = box.ownerDocument.querySelectorAll(".field.bad").length;
   box.append(make("div", { className: "headline" }, make("h2", { textContent: "Not checked yet" }),
-    make("p", { textContent: n ? `${n} ${n === 1 ? "field needs" : "fields need"} your attention. Look for the red notes in the form.` : "The design needs a fix first." })));
+    make("p", { textContent: listed.length ? "The parts list is not finished. Look for the red note under it." : n ? `${n} ${n === 1 ? "field needs" : "fields need"} your attention. Look for the red notes in the form.` : "The design needs a fix first." })));
   if (other.length) box.append(make("ul", { className: "reasons" }, ...other.map((t) => make("li", { textContent: t }))));
 }
 
@@ -343,6 +406,46 @@ function plot(points) {
   const step = [0.05, 0.1, 0.2, 0.5, 1, 2].find((v) => end / v <= 7) || 2;
   for (let t = 0; t <= end + 1e-9; t += step) s.append(svg("line", { x1: x(t), x2: x(t), y1: H - B, y2: H - B + 5, stroke: "#526777" }), svg("text", { x: x(t), y: H - 8, "text-anchor": "middle" }, `${num(Number(t.toFixed(2)))} s`));
   s.append(svg("path", { d: points.map(([t, v], i) => `${i ? "L" : "M"}${x(t).toFixed(1)} ${y(v).toFixed(1)}`).join(""), fill: "none", stroke: "#1f5fa8", "stroke-width": 3, "stroke-linejoin": "round" }));
+  return s;
+}
+// --- Weight and balance ---
+function balancePanel(b) {
+  const box = make("section", { className: "motion balance" }, make("h3", { textContent: "Weight and balance" }));
+  const room = b.window_x_m, mm = (x) => `${Math.round(x * 1000)} mm`;
+  box.append(make("p", { textContent: !room ? "No balance point passes the stability check for certain."
+    : `The balance point is at ${mm(b.cg_x_m)}. The stability check passes for certain from ${mm(room[0])} to ${mm(room[1])}, so ${b.side === "inside"
+      ? `you have ${mm(b.cg_x_m - room[0])} of room forward and ${mm(room[1] - b.cg_x_m)} back.` : b.side === "ahead" ? `it is ${mm(room[0] - b.cg_x_m)} too far forward to be certain.` : `it is ${mm(b.cg_x_m - room[1])} too far back to be certain.`}` }));
+  if (!b.parts) { box.append(make("p", { className: "fineprint", textContent: "Fill in the parts list to see which parts matter most, and what to move." })); return box; }
+  box.append(balancePlot(b));
+  const off = b.side === "ahead" || b.side === "behind", body = make("tbody");
+  for (const p of [...b.parts].sort((x, y) => y.mass_kg - x.mass_kg)) {
+    const th = make("th", { textContent: p.name + (p.guess ? " (guess)" : ""), scope: "row" });
+    const cells = [`${num(p.mass_kg * 1000)} g`, `${Math.round(p.share_pct)}%`, `${Math.round(p.spread_pct)}%`, `${num(Number((p.cg_shift_per_cm * 1000).toPrecision(2)))} mm`];
+    if (off) cells.push(p.shape ? "Part of the shape" : p.move_m === null ? "Cannot do it alone" : `Move ${mm(Math.abs(p.move_m))} ${p.move_m > 0 ? "back" : "forward"}`);
+    body.append(make("tr", {}, th, ...cells.map((t) => make("td", { textContent: t }))));
+  }
+  const head = make("tr", {}, ...["Part", "Weight", "Share of weight", "Share of pitch inertia", "Balance shift per 10 mm moved", ...(off ? ["To fix the balance"] : [])].map((t) => make("th", { textContent: t, scope: "col" })));
+  box.append(make("div", { className: "stress" }, make("table", {}, make("thead", {}, head), body)),
+    make("p", { className: "fineprint", textContent: "Pitch inertia is how hard the nose is to start and stop moving. Parts far from the balance point count most. Height, glue and wiring are left out unless you list them." }));
+  return box;
+}
+function balancePlot(b) { // the aircraft from the side as one line, nose on the left, with each part's weight as a circle
+  const W = 640, H = 150, y = 74, ends = b.parts.flatMap((p) => [p.x_m - p.length_m / 2, p.x_m + p.length_m / 2]);
+  const a = Math.min(b.nose_x_m ?? Infinity, ...ends), z = Math.max(b.end_x_m, ...ends), x = (v) => 24 + (v - a) / (z - a) * (W - 48);
+  const s = svg("svg", { viewBox: `0 0 ${W} ${H}`, class: "plot", role: "img", "aria-label": "Where the weight sits from nose to tail. The table below gives each part." });
+  if (b.window_x_m) s.append(svg("rect", { x: x(b.window_x_m[0]), y: 14, width: Math.max(x(b.window_x_m[1]) - x(b.window_x_m[0]), 2), height: 118, fill: "#a9c3d3" }));
+  s.append(svg("line", { x1: x(a), x2: x(z), y1: y, y2: y, stroke: "#7f96a5", "stroke-width": 2 }));
+  const most = Math.max(...b.parts.map((p) => p.mass_kg)), low = [];
+  for (const p of [...b.parts].sort((u, v) => v.mass_kg - u.mass_kg)) {
+    const c = svg("circle", { cx: x(p.x_m), cy: y, r: Math.max(3, 30 * Math.sqrt(p.mass_kg / most)), fill: "#1f5fa8", "fill-opacity": 0.28, stroke: "#1f5fa8", "stroke-width": 1.5 });
+    c.append(svg("title", {}, `${p.name}, ${num(p.mass_kg * 1000)} g`)); s.append(c);
+  }
+  [...b.parts].sort((u, v) => v.mass_kg - u.mass_kg).forEach((p) => { // name the heaviest where there is room
+    const at = x(p.x_m), wide = p.name.length * 7 + 8;
+    if (low.length < 6 && low.every(([o, w]) => Math.abs(o - at) > (w + wide) / 2) && at - wide / 2 > 0 && at + wide / 2 < W) { low.push([at, wide]); s.append(svg("text", { x: at, y: 122, "text-anchor": "middle" }, p.name)); }
+  });
+  s.append(svg("line", { x1: x(b.cg_x_m), x2: x(b.cg_x_m), y1: 14, y2: 104, stroke: "#16324a", "stroke-width": 3 }));
+  s.append(svg("text", { x: 24, y: 144 }, "Nose"), svg("text", { x: W - 24, y: 144, "text-anchor": "end" }, "Tail"), svg("text", { x: x(b.cg_x_m), y: 11, "text-anchor": "middle" }, "Balance point"));
   return s;
 }
 function stressTable(rows) {

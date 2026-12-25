@@ -574,8 +574,11 @@ def test_a_model_is_measured_whichever_way_it_faces(tmp_path, facing):
         assert d["wing"][k] == pytest.approx(v, abs=0.15 if k.endswith("deg") else 0.003), k
     assert d["tail"]["x_m"] == pytest.approx(0.8, abs=0.002) and d["tail"]["z_m"] == pytest.approx(0.05, abs=0.002)
     assert d["fin"]["height_m"] == pytest.approx(0.22, abs=0.002) and d["fin"]["chord_m"] == pytest.approx(0.16, abs=0.003)
-    assert d["mass_kg"] == pytest.approx(1.1) and d["body_depth_m"] == pytest.approx(0.11, abs=0.001)
-    assert "mass_kg" in d["assumed"] and "wing.airfoil" not in d["assumed"]
+    flat = spec.parse(d)
+    assert flat["mass_kg"] == pytest.approx(1.1) and d["body_depth_m"] == pytest.approx(0.11, abs=0.001)
+    kg, centre, inertia = from_model.weights(from_model.turn(from_model.read(model_file(tmp_path / "again.json", swept_model(), m))))
+    assert flat["cg_x_m"] == pytest.approx(centre[0], abs=2e-4) and flat["pitch_inertia_kg_m2"] == pytest.approx(inertia, abs=1e-4)
+    assert "parts" in d["assumed"] and "wing.airfoil" not in d["assumed"]
     referee.check(spec.parse(d))
 
 
@@ -753,7 +756,7 @@ console.log(JSON.stringify([go(0, 99, 101), go(5.9, 99, 101), go(6.1, 99, 101), 
     assert game(TRAINER, script) == [1, 1, -1, 0, 0]
 
 
-EXAMPLE_LABELS = {"trainer": PASS, "two_kilo_drone": DYNAMIC, "nose_heavy": SLUGGISH, "small_fin": DYNAMIC, "heavy_ends": DYNAMIC,
+EXAMPLE_LABELS = {"trainer": PASS, "parts_list": PASS, "two_kilo_drone": DYNAMIC, "nose_heavy": SLUGGISH, "small_fin": DYNAMIC, "heavy_ends": DYNAMIC,
                   "tail_heavy": CATASTROPHIC, "tiny_fin": CATASTROPHIC}
 
 
@@ -800,3 +803,65 @@ def test_the_comparison_shows_what_was_changed_and_nothing_else():
 def test_the_comparison_copes_with_designs_that_run_away():
     wild, spin = compared("tail_heavy", "tiny_fin")
     assert wild["after"] > 20 and spin["swing"] > 40
+
+
+# --- Parts list ---
+
+def listed(*parts, **more):
+    raw = {k: v for k, v in TRAINER.items() if k not in ("mass_kg", "cg_x_m")} | more
+    return raw | {"parts": [dict(zip(("name", "mass_kg", "x_m", "length_m"), p)) for p in parts]}
+
+
+def test_parts_add_up_like_a_hand_calculation():
+    d = spec.parse(listed(("Front", 1.0, -0.1, 0.0), ("Body", 0.6, 0.3, 1.2)))
+    cg = (-0.1 + 0.18) / 1.6
+    assert d["mass_kg"] == pytest.approx(1.6) and d["cg_x_m"] == pytest.approx(cg)
+    assert d["pitch_inertia_kg_m2"] == pytest.approx((cg + 0.1) ** 2 + 0.6 * (0.3 - cg) ** 2 + 0.6 * 1.2 ** 2 / 12)
+
+
+def test_a_parts_list_and_the_same_totals_agree():
+    raw = example("parts_list")
+    d = spec.parse(raw)
+    typed = {k: v for k, v in raw.items() if k != "parts"} | {k: d[k] for k in ("mass_kg", "cg_x_m", "pitch_inertia_kg_m2")}
+    a, b = referee.check(d), referee.check(spec.parse(typed))
+    assert a["verdict"] == b["verdict"] and a["numbers"] == b["numbers"]
+
+
+def test_a_parts_list_narrows_the_motion_check():
+    raw = example("parts_list")
+    d = spec.parse(raw)
+    vague = {k: v for k, v in raw.items() if k != "parts"} | {k: d[k] for k in ("mass_kg", "cg_x_m")}
+    width = lambda r: next(c["high"] - c["low"] for c in r["checks"] if c["key"] == "nose_speed")
+    assert width(referee.check(d)) < 0.75 * width(referee.check(spec.parse(vague)))
+
+
+def test_moving_the_part_as_told_fixes_the_balance():
+    raw = example("parts_list")
+    battery = next(p for p in raw["parts"] if p["name"] == "Battery")
+    battery["x_m"] = 0.1
+    b = referee.check(spec.parse(raw))["balance"]
+    assert b["side"] == "behind"
+    move = next(p["move_m"] for p in b["parts"] if p["name"] == "Battery")
+    assert move < 0
+    battery["x_m"] += move
+    after = referee.check(spec.parse(raw))
+    assert after["balance"]["side"] == "inside"
+    assert next(c for c in after["checks"] if c["key"] == "stability")["words"] == "Pass"
+    assert next(p for p in b["parts"] if p["name"] == "Receiver")["move_m"] is None  # far too light to do it
+    assert next(p for p in b["parts"] if p["name"] == "Wing")["shape"]  # moving the wing is a new design
+
+
+def test_parts_mistakes_are_explained():
+    for raw, said in ((listed(("Battery", 0.4, 60.0)), "outside the accepted range"), (listed(("Battery", 0.4, 6.0)), "outside the aircraft"),
+                      (listed(("All", 1.6, 0.09), mass_kg=1.6), "already sets 'mass_kg'"), (listed(("Battery", "heavy", 0.0)), "must be a number"),
+                      (TRAINER | {"parts": "none"}, "must be a list")):
+        with pytest.raises(spec.SpecError) as e:
+            spec.parse(raw)
+        assert any(said in p for p in e.value.problems), (said, e.value.problems)
+    with pytest.raises(spec.SpecError) as e:
+        spec.parse(listed(("Battery", None, 0.0)))
+    assert "What does 'Battery' weigh" in e.value.questions[0]
+    guessed = listed(("All", 1.6, 0.09, 1.0))
+    guessed["parts"][0]["guess"] = True
+    assert spec.parse(guessed)["assumed"] == ["parts"]
+    assert spec.parse(TRAINER | {"parts": []})["mass_kg"] == TRAINER["mass_kg"]

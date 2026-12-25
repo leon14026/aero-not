@@ -119,7 +119,8 @@ def motion(d, n):
                             rate * cm_q * damping * c / (2 * v), rate * cm_alpha_dot * damping * c / (2 * v))
 
     low, best, high = rules.GYRATION
-    spreads = (0.9, 1.0, 1.1) if d["pitch_inertia_kg_m2"] is not None else ((low / best) ** 2, 1.0, (high / best) ** 2)
+    known = rules.INERTIA_PARTS if d.get("inertia_from_parts") else rules.INERTIA_KNOWN
+    spreads = known if d["pitch_inertia_kg_m2"] is not None else ((low / best) ** 2, 1.0, (high / best) ** 2)
     sm = n["static_margin_pct"]
     corners = [solve(margin, spread, damping) for margin in (sm + rules.SM_LOW_PTS, sm, sm + rules.SM_HIGH_PTS)
                for spread in spreads for damping in (rules.PITCH_DAMPING[0], 1.0, rules.PITCH_DAMPING[1])]

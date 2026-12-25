@@ -85,10 +85,12 @@ function show(a, b) {
 const flat = (o, before = "", out = {}) => { for (const [k, v] of Object.entries(o)) if (v && typeof v === "object" && !Array.isArray(v)) flat(v, before + k + ".", out); else out[before + k] = v; return out; };
 function changes() {
   const a = flat(designs.a), b = flat(designs.b), part = (k) => (/^(wing|tail|fin)\./.exec(k)?.[1] ?? "");
-  const keys = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => k !== "name" && k !== "assumed" && a[k] !== b[k]);
+  const keys = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => k !== "name" && k !== "assumed" && JSON.stringify(a[k]) !== JSON.stringify(b[k]));
+  const listed = keys.includes("parts");
+  if (listed) for (const k of ["mass_kg", "cg_x_m"]) if (keys.includes(k)) keys.splice(keys.indexOf(k), 1); // they follow from the list
   if (!keys.length) return "The two designs have the same values.";
   const show = (v, u) => (v === undefined || v === null ? "not given" : `${v}${u ? " " + u : ""}`);
-  const said = keys.slice(0, 5).map((k) => { const f = fields[k] || { label: k }; const name = part(k) && !f.label.toLowerCase().includes(part(k)) ? `${part(k)} ${f.label.toLowerCase()}` : f.label.toLowerCase(); return `${name} from ${show(a[k], f.unit)} to ${show(b[k], f.unit)}`; });
+  const said = keys.slice(0, 5).map((k) => { if (k === "parts") return a[k] && b[k] ? "the parts list" : "only one has a parts list"; const f = fields[k] || { label: k }; const name = part(k) && !f.label.toLowerCase().includes(part(k)) ? `${part(k)} ${f.label.toLowerCase()}` : f.label.toLowerCase(); return `${name} from ${show(a[k], f.unit)} to ${show(b[k], f.unit)}`; });
   return `Different: ${said.join("; ")}${keys.length > 5 ? `; and ${keys.length - 5} more` : ""}.`;
 }
 

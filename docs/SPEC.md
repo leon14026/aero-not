@@ -19,6 +19,18 @@ Positions are measured backwards from the front edge of the wing root.
 | `tail.x_m` | 0.05 to 20 | How far behind the wing root's front edge is the tail's front edge, in metres? |
 | `wing.airfoil` | text | Which airfoil does the wing use (for example naca2412 or clarky)? |
 
+### Or a parts list
+
+`parts` replaces `mass_kg` and `cg_x_m`, and works out the pitch inertia too, unless `pitch_inertia_kg_m2` is given. Giving a total as well is an error, so the two cannot disagree. See `examples/parts_list.json`.
+
+| In each part | |
+|---|---|
+| `name` | Text |
+| `mass_kg` | Its weight in kg. Required |
+| `x_m` | Its middle, behind the front edge of the wing root. Negative is ahead of it. Required |
+| `length_m` | How far it stretches from nose to tail. Matters most for the body. Default 0 |
+| `guess` | `true` if the weight or place is a guess |
+
 ## Optional, with a default
 
 | Field | Accepted range | Default |
