@@ -27,7 +27,7 @@ def render(r):
     out += ["", "## Key numbers", "",
             f"- Stall speed: {_n(n['stall_speed_ms'])} m/s",
             f"- Angle of attack in cruise: {_n(n['alpha_cruise_deg'])} deg",
-            f"- Drag in cruise: {_n(n['drag_n'])} N{drag}",
+            f"- Drag in cruise: {_n(n['drag_n'])}{'' if n['drag_n'] is None else ' N'}{drag}",
             f"- Lift-to-drag ratio: {_n(n['lift_to_drag'])}{drag}",
             f"- Neutral point: {_n(n['neutral_point_x_m'])} m behind the wing root's front edge "
             "(the balance point must stay ahead of it)",

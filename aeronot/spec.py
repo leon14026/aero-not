@@ -120,6 +120,10 @@ def parse(raw):
             problems.append("The wing tip chord is larger than the root chord. v0.1 does not cover that.")
         if out["tail.x_m"] < out["wing.root_chord_m"]:
             problems.append("The tail starts ahead of the wing's back edge. v0.1 only covers a tail behind the wing.")
+        end = out["tail.x_m"] + out["tail.chord_m"]
+        if not -end <= out["cg_x_m"] <= end:
+            problems.append(f"'cg_x_m' is {out['cg_x_m']:g} m, which is outside the aircraft (the tail ends at "
+                            f"{end:g} m). This field is in metres: check the units.")
     if problems or questions:
         raise SpecError(problems, questions)
     out["assumed"], out["defaults"] = sorted(assumed), sorted(defaults)

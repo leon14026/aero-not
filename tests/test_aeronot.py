@@ -73,6 +73,18 @@ def test_neutral_point_matches_textbook_formula():
     assert abs(hand - n["neutral_point_x_m"]) < 0.05 * c
 
 
+def test_neutral_point_matches_a_published_aircraft():
+    """A research UAV that flew. Its authors give 0.132 m and 0.127 m (arXiv 2511.18764, Eq. S29 and Table S6).
+    They used another vortex lattice code (AVL), so this checks our set-up, not the method itself."""
+    d = spec.parse({"mass_kg": 0.85, "cruise_speed_ms": 8.5, "cg_x_m": 0.10,
+                    "wing": {"span_m": 1.26, "root_chord_m": 0.25, "tip_chord_m": 0.25, "airfoil": "naca2412",
+                             "incidence_deg": 6.1, "dihedral_deg": 10},
+                    "tail": {"span_m": 0.44, "chord_m": 0.175, "x_m": 0.70, "incidence_deg": 4.9}})
+    n = physics.analyse(d)
+    assert abs(n["neutral_point_x_m"] - 0.13) < 0.01
+    assert abs(n["alpha_cruise_deg"]) < 1 and abs(n["tail_trim_deg"]) < 1.5  # designed to cruise level
+
+
 def test_solution_really_is_level_and_balanced():
     d = design()
     n = physics.analyse(d)
@@ -168,6 +180,20 @@ def test_unknown_airfoil_is_refused():
 def test_guesses_and_defaults_are_reported():
     text = report.render(referee.check(design(assumed=["cg_x_m"])))
     assert "Guessed inputs:** cg_x_m" in text and "altitude_m" in text
+
+
+@pytest.mark.parametrize("cg", [9, 3.5, -2])
+def test_balance_point_outside_the_aircraft_is_a_units_question(cg):
+    with pytest.raises(spec.SpecError) as e:
+        design(cg_x_m=cg)
+    assert e.value.problems[0].startswith("'cg_x_m'") and "metres" in e.value.problems[0]
+
+
+def test_impossible_balance_is_explained():
+    r = referee.check(design(cg_x_m=-1.0, cruise_speed_ms=10))
+    trim = next(c for c in r["checks"] if c["key"] == "trim")
+    assert trim["verdict"] == FAIL and trim["note"] and r["numbers"]["drag_n"] is None
+    assert "n/a N" not in report.render(r)
 
 
 # --- Repeatability and the command line ---

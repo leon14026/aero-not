@@ -69,7 +69,9 @@ def check(d):
         lim["static_margin_min_pct"], lim["static_margin_max_pct"])
     t = n["tail_trim_deg"]
     add("trim", "Tail angle change to fly level", "deg", t - rules.TRIM_BAND_DEG, t, t + rules.TRIM_BAND_DEG,
-        -rules.TRIM_LIMIT_DEG, rules.TRIM_LIMIT_DEG)
+        -rules.TRIM_LIMIT_DEG, rules.TRIM_LIMIT_DEG,
+        note="" if n["drag_n"] == n["drag_n"] else  # NaN: no steady flight to work out drag for
+        "No realistic tail angle keeps this design level at this speed, so its drag was not worked out.")
     if d["thrust_n"] is not None:
         ratio = d["thrust_n"] / n["drag_n"]
         known = d["extra_drag_area_m2"] is not None

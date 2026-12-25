@@ -24,6 +24,12 @@ Short sprints. Each one ends with something usable.
 - [x] Ranges for airfoil lift and drag that depend on Reynolds number
 - [x] Extra scrollbar on wide screens removed
 
+## Found by trying real aircraft (December 2026)
+
+- [x] A balance point typed in the wrong units is refused with a clear message, instead of a meaningless FAIL
+- [x] A published research aircraft added as a test
+- [ ] Owner to decide: should a design that is *too* stable (static margin over 30%) be able to FAIL? It is sluggish, not dangerous
+
 ## Next: the ranges still marked ASSUMED
 
 - [ ] Whole-wing tunnel data (maximum lift and induced drag)

@@ -176,7 +176,7 @@ function show(answer) {
 
   const n = r.numbers, bare = r.drag_known ? "" : ", no body";
   const facts = [["Stall speed", num(n.stall_speed_ms) + " m/s"], ["Angle of attack in cruise", num(n.alpha_cruise_deg) + "°"],
-    ["Drag in cruise" + bare, num(n.drag_n) + " N"], ["Lift-to-drag ratio" + bare, num(n.lift_to_drag)],
+    ["Drag in cruise" + bare, num(n.drag_n) + (n.drag_n === null ? "" : " N")], ["Lift-to-drag ratio" + bare, num(n.lift_to_drag)],
     ["Neutral point", num(n.neutral_point_x_m) + " m"], ["Wing area", num(n.wing_area_m2) + " m²"],
     ["Aspect ratio", num(n.aspect_ratio)], ["Reynolds number", num(n.reynolds_cruise)]];
   const list = make("dl");
