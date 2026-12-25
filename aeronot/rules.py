@@ -90,7 +90,9 @@ PITCH_DAMPING = (0.5, 1.1)         # flight tests of the Ultra Stick 25e found a
 
 # The body pushes the nose the wrong way in a sideslip (Raymer, equation 16.50: 1.3 x volume / (wing area x span)).
 BODY_FILL = (0.30, 0.42, 0.60)     # ASSUMED: body volume / (length x depth squared)
-FIN_LIFT = (0.80, 1.30)            # high end MEASURED (docs/WHOLE_AIRCRAFT.md), low end ASSUMED: rudder gap and body wake
+# MEASURED (docs/WHOLE_AIRCRAFT.md): real / solver. Small plate wings gave 1.04 to 1.28, the fins of three aircraft 1.08 to 1.28,
+# and full-size tails as low as 0.88 (NACA Report 711, figure 7).
+FIN_LIFT = (0.88, 1.15, 1.30)
 
 
 def blend(band, reynolds):

@@ -68,7 +68,7 @@ The first row checks the formula. The second checks the whole calculation, on on
 
 ## Straightening after a sideways push
 
-The fin is taken to stand on the tail. If the tail is higher than half the fin's height, it is taken to sit on the fin (a T-tail or cross tail), and the fin starts at the wing's height. Three measured aircraft are compared in [WHOLE_AIRCRAFT.md](WHOLE_AIRCRAFT.md).
+The fin is taken to stand on the tail. If the tail is higher than half the fin's height, it is taken to sit on the fin (a T-tail or cross tail), and the fin starts at the wing's height. Real fins pull harder than the solver says, so its force is multiplied by 1.15, with a range of 0.88 to 1.3. That comes from three measured aircraft and small wings in wind tunnels ([WHOLE_AIRCRAFT.md](WHOLE_AIRCRAFT.md)).
 
 This check needs the fin's height and chord, the body's depth and the length. The body matters about as much as the fin, so its size is asked for, never guessed. When air arrives from one side, the fin should swing the nose back into it, like a weather vane. The body pushes the other way. Engineers call the result yaw stiffness, or Cn-beta.
 
@@ -79,7 +79,7 @@ This check needs the fin's height and chord, the body's depth and the length. Th
 
 | Aircraft | Published | Ours |
 |---|---|---|
-| Cessna 172, from its shape (body depth approximate) | 113% of target | about 111% (range 41 to 188) |
+| Cessna 172, from its shape (body depth approximate) | 113% of target | about 129% (range 49 to 177) |
 
 ## The load picture
 
@@ -109,7 +109,7 @@ It decides no label. Drag uses the same parts and ranges as the thrust check. Th
 
 ## The flying game
 
-It decides no label. The solver gives the lift, stability and damping, and the page only adds the forces up through time. Against published Cessna 172 values, its roll damping, yaw damping, yaw stiffness and side force are within 15%, pitch damping within 25% and roll from turning within 30%. Roll from a sideways slip comes out about half, because the solver does not see a high wing sitting on the body. The game leaves out the late arrival of the wing's downwash at the tail, so the nose settles a little less firmly than in the checker. Control strength, sideways weight spread, thrust with speed, the wheels, and flight after the stall are OURS.
+It decides no label. The solver gives the lift, stability and damping, and the page only adds the forces up through time. Against published Cessna 172 values, its roll damping, yaw damping and side force are within 15%, yaw stiffness within 20%, and pitch damping and roll from turning within 30%. Roll from a sideways slip comes out about half, because the solver does not see a high wing sitting on the body. The game leaves out the late arrival of the wing's downwash at the tail, so the nose settles a little less firmly than in the checker. Control strength, sideways weight spread, thrust with speed, the wheels, and flight after the stall are OURS.
 
 ## What is our own judgement
 

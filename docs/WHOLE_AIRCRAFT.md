@@ -39,11 +39,24 @@ On average Aeronaut is out by +0.5 points, and never by more than 2.4. The repor
 
 | Aircraft | Measured | Solver alone | Aeronaut's best guess | Aeronaut's range |
 |---|---|---|---|---|
-| Ultra Stick 120 | 0.053 | 0.047 | 0.047 | 0.032 to 0.065 |
-| Navion | 0.103 to 0.115 | 0.081 | 0.081 | 0.035 to 0.133 |
-| Cessna 172 | 0.065 | 0.058 | 0.058 | 0.019 to 0.101 |
+| Ultra Stick 120 | 0.053 | 0.047 | 0.055 | 0.037 to 0.065 |
+| Navion | 0.103 to 0.115 | 0.081 | 0.100 | 0.045 to 0.133 |
+| Cessna 172 | 0.065 | 0.058 | 0.074 | 0.028 to 0.101 |
 
-This comparison found a fault. The fin always stood at the height of the wing, even when the tail sat higher or lower. A fin standing on its tail works harder, because the tail stops air slipping round its lower edge. With the fin moved onto the tail, it still needs 1.08 to 1.28 times the solver's force to match. The range now goes up to 1.3. The best guess is left alone, so it leans cautious.
+All three fins pull harder than the solver says, by 1.08 to 1.28 times. Small surfaces in wind tunnels do the same (next table), so the best guess is now 1.15 times the solver, with a range of 0.88 to 1.3.
+
+### Small surfaces in wind tunnels
+
+Lift gained per degree by a plain rectangular surface the shape of a tail or fin.
+
+| Aspect ratio | Solver | Small plates, Reynolds number 60,000 to 160,000 | Measured / solver | Full-size tails (NACA) | Measured / solver |
+|---|---|---|---|---|---|
+| 2 | 0.0431 | 0.052 to 0.055 | 1.21 to 1.28 | not given |  |
+| 3 | 0.0548 | 0.061 to 0.065 | 1.11 to 1.19 | 0.0483 | 0.88 |
+| 4 | 0.0630 | 0.066 to 0.070 | 1.05 to 1.11 | 0.0620 | 0.98 |
+| 5 | 0.0689 | 0.072 to 0.076 | 1.04 to 1.10 | 0.0698 | 1.01 |
+
+A finer grid does not change the solver's figure, so the difference is real air and not our set-up. We expected the opposite: that small, slow tails lose lift. They do not. The horizontal tail is left as the solver has it, because the two sources disagree about it.
 
 ## Highest lift coefficient
 
@@ -71,6 +84,15 @@ No range is used for this one. The body and gaps cost the full-size aircraft abo
 - **Navion, no propeller:** full-size low-wing light aircraft, NASA Langley full-scale tunnel. The same aircraft with its propeller taken off.
 - **Cessna 172:** full-size high-wing light aircraft, published stability values. Published values, not a tunnel test we could read. The shape is rounded from public drawings, and the body width is approximate.
 
+## Why the Ultra Stick is less stable than we say
+
+We do not know yet. Two explanations were tested, and neither holds:
+
+- **Small tails losing lift at low speed.** They do not: see the table of small surfaces above.
+- **The wing's lift acting further forward at low speed.** The solver puts it at 25% of chord. Five airfoils measured at the University of Illinois (Clark Y, SD7037, E387, SD7062 and CG Ultimate, Reynolds numbers 200,000 to 500,000) put it at 22.7 to 25.5% over the whole flying range, 24.4 on average. The thick symmetric one does drop to about 20 to 22% within a degree or two of zero lift. That fits the shape of NASA's curve, which is shallow there, but not how low it is overall.
+
+Still untested: the mount under the body in the tunnel, the wide square body slowing the air at the tail, and the assumed balance point. So the low end of the pitch stability range stays where it was.
+
 ## Tail angle for level flight
 
 On the Navion, with the tail set 5 degrees nose down, the measured nose-up push matches ours at the same lift to within what 2 degrees of tail angle would do. That is the range the trim check uses. It is one aircraft, so the range is still marked ASSUMED.
@@ -81,4 +103,6 @@ On the Navion, with the tail set 5 degrees nose down, the measured nose-up push 
 - Body and propeller formulas, and nine aircraft in flight: R. Gilruth and M. White, *Analysis and Prediction of Longitudinal Stability of Airplanes*, [NACA Report 711](https://ntrs.nasa.gov/citations/19930091789), 1941. Equation 1, table I, figures 3, 7, 8 and 12.
 - Ultra Stick 120, lift and pitch: G. Hoe, D. B. Owens and C. Denham, *Forced Oscillation Wind Tunnel Testing for FASER Flight Research Aircraft*, [NASA](https://ntrs.nasa.gov/citations/20120014506), 2012. Figures 6 and 7.
 - Ultra Stick 120, the rest: NASA Langley tunnel tests of the University of Minnesota's FASER aircraft. Geometry and values as collected by the [da3Dalus](https://github.com/szymansk/da3dalus) project (Apache-2.0).
+- Small plates: G. Ananda, P. Sukumar and M. Selig, [*Measured aerodynamic characteristics of wings at low Reynolds numbers*](https://m-selig.web.engr.illinois.edu/pubs/AnandaSukumarSelig-2015-AeroSciTech-LowReWings.pdf), 2015. Read off figure 18.
+- Airfoil moments: M. Selig and colleagues, [UIUC Low-Speed Airfoil Tests, volume 3](https://m-selig.ae.illinois.edu/uiuc_lsat.html). The data files have their own licence and are not stored here.
 - Cessna 172: [published stability values](https://de3mirror.flightgear.org/fgdata/fgdata_2020_3/Aircraft-uiuc/models/cessna172/linear.html)

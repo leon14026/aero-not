@@ -114,16 +114,22 @@ Short sprints. Each one ends with something usable.
 - [x] The fin stands on the tail instead of at the wing's height, which had cost it up to half its strength
 - [x] Low end of maximum lift lowered to fit measured wings
 
-## Sprint 19: body and propeller (0.15, this version)
+## Sprint 19: body and propeller (0.15, done)
 
 - [x] Pitch stability lost to the body and the propeller, from their sizes (NACA Report 711), instead of one figure for everything
 - [x] Checked against nine aircraft measured in flight: out by 2.4 points at most
 - [x] The range is 11 points wide when both are given, where it was 15. Can't say drops from 43% to 27% of 300 random designs, and to 21% with a parts list
 - [x] Body width and propeller position as optional fields, and the report says which details would narrow the range
 
+## Sprint 20: small tails (0.16, this version)
+
+- [x] Tested whether small tails lose lift at low speed: they do not, so the pitch stability range stays as it was
+- [x] Tested whether the wing's lift acts further forward at low speed: about half a point on average, too little to matter
+- [x] Small surfaces and real fins both pull harder than the solver says, so the fin's best guess goes up 15% and its range is narrower
+
 ## Next: make the ranges narrower again, with evidence
 
-- [ ] Why the Ultra Stick 120 is less stable than the formulas say: small tails at low speed are the suspect
+- [ ] Why the Ultra Stick 120 is less stable than the formulas say: tunnel mount, slowed air behind the body, or the assumed balance point
 - [ ] More measured aircraft, above all small ones with slim bodies
 - [ ] Trim (one aircraft so far) and induced drag
 - [ ] Rough or home-built wing surfaces
