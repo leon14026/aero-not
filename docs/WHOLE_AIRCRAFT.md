@@ -84,6 +84,31 @@ No range is used for this one. The body and gaps cost the full-size aircraft abo
 - **Navion, no propeller:** full-size low-wing light aircraft, NASA Langley full-scale tunnel. The same aircraft with its propeller taken off.
 - **Cessna 172:** full-size high-wing light aircraft, published stability values. Published values, not a tunnel test we could read. The shape is rounded from public drawings, and the body width is approximate.
 
+## Sideways motions
+
+| Motion | Aircraft | Published | Aeronaut's best guess | Aeronaut's range |
+|---|---|---|---|---|
+| Weaving: damping | Cessna 172 | 0.20 | 0.16 | 0.12 to 0.94 |
+| Weaving: damping | Ultra Stick 120 | 0.29 | 0.10 | 0.06 to 0.40 |
+| Weaving: damping | Ultra Stick 25e | 0.33 to 0.36 | 0.12 | 0.08 to 0.47 |
+| Weaving: speed, rad/s | Cessna 172 | 3.4 | 2.8 | 0.7 to 3.9 |
+| Weaving: speed, rad/s | Ultra Stick 120 | 4.0 to 5.4 | 4.6 | 2.8 to 5.8 |
+| Weaving: speed, rad/s | Ultra Stick 25e | 4.9 to 5.0 | 6.4 | 3.8 to 8.2 |
+| Growth of a small bank, % per second | Cessna 172 | -1.1 | 0.8 | -2.6 to 1.4 |
+| Growth of a small bank, % per second | Ultra Stick 120 | -3.0 | -1.4 | -10.8 to 0.2 |
+| Growth of a small bank, % per second | Ultra Stick 25e | -3.1 to -2.0 | -1.6 | -12.5 to 0.3 |
+| Roll: time constant, s | Cessna 172 | 0.080 to 0.081 | 0.138 | 0.081 to 0.244 |
+| Roll: time constant, s | Ultra Stick 120 | 0.082 to 0.109 | 0.059 | 0.035 to 0.103 |
+| Roll: time constant, s | Ultra Stick 25e | 0.079 to 0.080 | 0.045 | 0.026 to 0.078 |
+
+- **Cessna 172:** full-size, published values.
+- **Ultra Stick 120:** 1.9 m drone, NASA's simulation built on wind tunnel tests.
+- **Ultra Stick 25e:** 1.27 m drone, measured in flight.
+
+The Cessna's weaving is close. Both drones settle two to three times better than our best guess, because their yaw damping is much higher than the solver says. So Aeronaut errs on the careful side here. The Ultra Stick 25e is modelled as a smaller Ultra Stick 120, so its row is rough. How the weight is spread sideways is always estimated, never asked for.
+
+An older small-drone study (Foster, Brigham Young University, 2004) could not predict spirals well either. Ours come out near zero, as published, but the range is wide.
+
 ## Why the Ultra Stick is less stable than we say
 
 We do not know yet. Two explanations were tested, and neither holds:
@@ -105,4 +130,5 @@ On the Navion, with the tail set 5 degrees nose down, the measured nose-up push 
 - Ultra Stick 120, the rest: NASA Langley tunnel tests of the University of Minnesota's FASER aircraft. Geometry and values as collected by the [da3Dalus](https://github.com/szymansk/da3dalus) project (Apache-2.0).
 - Small plates: G. Ananda, P. Sukumar and M. Selig, [*Measured aerodynamic characteristics of wings at low Reynolds numbers*](https://m-selig.web.engr.illinois.edu/pubs/AnandaSukumarSelig-2015-AeroSciTech-LowReWings.pdf), 2015. Read off figure 18.
 - Airfoil moments: M. Selig and colleagues, [UIUC Low-Speed Airfoil Tests, volume 3](https://m-selig.ae.illinois.edu/uiuc_lsat.html). The data files have their own licence and are not stored here.
+- Sideways motions: NASA/CR-2020-220564, [*Defining Handling Qualities of Unmanned Aerial Systems*](https://ntrs.nasa.gov/citations/20200002019), appendix E; A. Dorobantu and colleagues, *System Identification for Small, Low-Cost, Fixed-Wing Unmanned Aircraft*, equation 26 and table 5.
 - Cessna 172: [published stability values](https://de3mirror.flightgear.org/fgdata/fgdata_2020_3/Aircraft-uiuc/models/cessna172/linear.html)

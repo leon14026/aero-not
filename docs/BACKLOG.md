@@ -121,11 +121,20 @@ Short sprints. Each one ends with something usable.
 - [x] The range is 11 points wide when both are given, where it was 15. Can't say drops from 43% to 27% of 300 random designs, and to 21% with a parts list
 - [x] Body width and propeller position as optional fields, and the report says which details would narrow the range
 
-## Sprint 20: small tails (0.16, this version)
+## Sprint 20: small tails (0.16, done)
 
 - [x] Tested whether small tails lose lift at low speed: they do not, so the pitch stability range stays as it was
 - [x] Tested whether the wing's lift acts further forward at low speed: about half a point on average, too little to matter
 - [x] Small surfaces and real fins both pull harder than the solver says, so the fin's best guess goes up 15% and its range is narrower
+
+## Sprint 21: weaving and spirals (0.17, this version)
+
+- [x] Checks for weaving (Dutch roll) and for a bank that grows by itself, with lines from the US military standard. A fin that is too large is now flagged
+- [x] Compared with a Cessna 172, NASA's Ultra Stick 120 and an Ultra Stick 25e in flight
+- [x] An example with a big fin and a flat wing
+- [x] Where the wing sits is one unknown with two effects, so they now change together. On 275 random designs with every check on, Pass goes from 36 without the two new checks to 26 with them. Before this correction it fell to 5
+- [ ] Ask where the wing sits on the body: a high wing changes roll from slip a lot, and it would narrow the spiral range
+- [ ] Yaw damping of small drones, which is two to three times the solver's
 
 ## Next: make the ranges narrower again, with evidence
 
@@ -138,6 +147,5 @@ Short sprints. Each one ends with something usable.
 
 - [ ] Friction in the slice picture: wake and where the flow breaks away
 - [ ] OpenVSP (NASA) as a second opinion: disagreement becomes Can't say
-- [ ] Rolling, weaving (Dutch roll) and slow spiral turns, including a fin that is too large
 - [ ] Colour the wing by how close each part is to stalling
 - [ ] Design search: find a better wing for a mission

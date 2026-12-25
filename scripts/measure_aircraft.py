@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT))
 import aerosandbox as asb  # noqa: E402
 import numpy as np  # noqa: E402
 
-from aeronot import physics, rules, spec  # noqa: E402
+from aeronot import physics, rules, sideways, spec  # noqa: E402
 
 
 def load(a):
@@ -82,6 +82,19 @@ NAMES = {"static_margin_pct": ("Pitch stability (static margin, % of chord)", 1)
 SURFACES = ((2, 0.052, 0.055, None), (3, 0.061, 0.065, 2.77), (4, 0.066, 0.070, 3.55), (5, 0.072, 0.076, 4.0))
 
 
+def swing(a, aircraft):
+    """The sideways motions of one published aircraft: {what: (published low, high, our low, best, our high)}"""
+    d = load(next(x for x in aircraft if x["name"] == a["shape"]))
+    d = {k: v * a["scale"] if k.endswith("_m") and k != "altitude_m" and v is not None else v for k, v in d.items()} | a["design"]
+    n = physics.analyse(d)
+    ours = sideways.study(d, n, physics.straighten(d, n))
+    return {k: (*a["published"][k], *ours[k]) for k in a["published"]}
+
+
+SWINGS = {"weave": ("Weaving: damping", 2), "weave_speed": ("Weaving: speed, rad/s", 1), "spiral": ("Growth of a small bank, % per second", 1),
+          "roll_time": ("Roll: time constant, s", 3)}
+
+
 def surface_slope(ar):
     """The solver's lift per degree for a rectangular surface."""
     wing = asb.Wing(symmetric=True, xsecs=[asb.WingXSec([0, y, 0], chord=1, airfoil=asb.Airfoil("naca0006")) for y in (0, ar / 2)])
@@ -90,7 +103,7 @@ def surface_slope(ar):
     return float(lift[1] - lift[0]) / 4
 
 
-def report(aircraft, naca):
+def report(aircraft, naca, sides):
     flights = [(r["aircraft"], flown(r)) for r in naca["rows"]]
     miss = [f[5] - f[0] for _, f in flights]
     found = {a["name"]: compare(a) for a in aircraft}
@@ -129,6 +142,18 @@ def report(aircraft, naca):
                     "tails lose lift. They do not. The horizontal tail is left as the solver has it, because the two sources disagree about it.", ""]
     out += ["## The aircraft", ""]
     out += [f"- **{a['name']}:** {a['what']}. {a['caution']}" for a in aircraft]
+    out += ["", "## Sideways motions", "", "| Motion | Aircraft | Published | Aeronaut's best guess | Aeronaut's range |", "|---|---|---|---|---|"]
+    swings = {a["name"]: swing(a, aircraft) for a in sides}
+    for key, (title, k) in SWINGS.items():
+        for name, rows in swings.items():
+            m0, m1, low, best, high = rows[key]
+            out.append(f"| {title} | {name} | {span(m0, m1, k)} | {best:.{k}f} | {span(low, high, k)} |")
+    out += ["", *[f"- **{a['name']}:** {a['what']}." for a in sides], "",
+            "The Cessna's weaving is close. Both drones settle two to three times better than our best guess, because their yaw damping is much higher than the "
+            "solver says. So Aeronaut errs on the careful side here. The Ultra Stick 25e is modelled as a smaller Ultra Stick 120, so its row is rough. How the weight is "
+            "spread sideways is always estimated, never asked for.", "",
+            "An older small-drone study (Foster, Brigham Young University, 2004) could not predict spirals well either. Ours come out near zero, as published, "
+            "but the range is wide."]
     out += ["", "## Why the Ultra Stick is less stable than we say", "",
             "We do not know yet. Two explanations were tested, and neither holds:", "",
             "- **Small tails losing lift at low speed.** They do not: see the table of small surfaces above.",
@@ -154,6 +179,8 @@ def report(aircraft, naca):
             "(https://m-selig.web.engr.illinois.edu/pubs/AnandaSukumarSelig-2015-AeroSciTech-LowReWings.pdf), 2015. Read off figure 18.",
             "- Airfoil moments: M. Selig and colleagues, [UIUC Low-Speed Airfoil Tests, volume 3](https://m-selig.ae.illinois.edu/uiuc_lsat.html). The data files have their own "
             "licence and are not stored here.",
+            "- Sideways motions: NASA/CR-2020-220564, [*Defining Handling Qualities of Unmanned Aerial Systems*](https://ntrs.nasa.gov/citations/20200002019), appendix E; "
+            "A. Dorobantu and colleagues, *System Identification for Small, Low-Cost, Fixed-Wing Unmanned Aircraft*, equation 26 and table 5.",
             "- Cessna 172: [published stability values](https://de3mirror.flightgear.org/fgdata/fgdata_2020_3/Aircraft-uiuc/models/cessna172/linear.html)", ""]
     return "\n".join(out)
 
@@ -174,6 +201,7 @@ NOTES = {
 if __name__ == "__main__":
     aircraft = json.loads((ROOT / "docs/aircraft.json").read_text(encoding="utf-8"))
     naca = json.loads((ROOT / "docs/naca711.json").read_text(encoding="utf-8"))
-    text = report(aircraft, naca)
+    sides = json.loads((ROOT / "docs/sideways.json").read_text(encoding="utf-8"))
+    text = report(aircraft, naca, sides)
     (ROOT / "docs/WHOLE_AIRCRAFT.md").write_text(text, encoding="utf-8")
     print(text)

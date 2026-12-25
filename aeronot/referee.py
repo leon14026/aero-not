@@ -4,12 +4,12 @@ import json
 import math
 from importlib.metadata import version
 
-from . import __version__, balance, physics, power, rules
+from . import __version__, balance, physics, power, rules, sideways
 
 from .rules import CANT, CATASTROPHIC, DYNAMIC, PASS, SLUGGISH
 
 NOT_CHECKED = [
-    "structural strength and flutter", "rolling, weaving and slow spiral turns",
+    "structural strength and flutter",
     "behaviour after the stall", "propeller wash and fuselage lift",
     "control surface size", "take-off, landing gear and battery life",
 ]
@@ -134,6 +134,11 @@ def check(d):
     if yaw:
         note = "" if d["fin.height_m"] else "There is no fin, so nothing turns the nose back."
         add("straighten", "How strongly it straightens after a sideways push", "% of target", *yaw, note=note)
+    side = sideways.study(d, n, yaw)
+    if side:
+        add("weave", "How well weaving from side to side dies out (damping)", "", *side["weave"])
+        add("spiral", "How fast a small bank grows by itself", "% per second", *side["spiral"],
+            note="Below zero, the wings level themselves." if side["spiral"][0] < 0 else "")
 
     reasons = envelope(d, n)
     if reasons:
@@ -145,9 +150,10 @@ def check(d):
     result = {"name": d["name"], "verdict": verdict, "certain": certain, "words": words(verdict, certain),
               "meaning": MEANING[verdict] if certain else POSSIBLY[verdict], "checks": checks, "outside_model": reasons, "numbers": n,
               "balance": balance.study(d, n, lim), "assumed": d["assumed"], "defaults": d["defaults"],
-              "drag_known": d["extra_drag_area_m2"] is not None, "not_checked": ([] if yaw else ["whether it straightens after a sideways push (give the fin's size, the body's depth and the length to check it)"])
+              "drag_known": d["extra_drag_area_m2"] is not None, "not_checked": ([] if yaw else ["whether it straightens, weaves or spirals after a sideways push (give the fin's size, the body's depth and the length to check it)"])
               + ([] if move else ["how the nose moves after a bump (give the aircraft's length to check it)"]) + NOT_CHECKED,
               # A plane that is not stable drifts off afterwards, so a neat settling curve would mislead.
+              "sideways": side,
               "motion": {"settle_s": move["settle_s"], "curve": move["curve"]} if move and sm > 0 else None,
               "versions": {"aeronot": __version__, **{p: version(p) for p in ("aerosandbox", "neuralfoil", "numpy")}}}
     result = rounded(result)

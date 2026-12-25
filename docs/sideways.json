@@ -1,0 +1,17 @@
+[
+  {
+    "name": "Cessna 172", "what": "full-size, published values", "shape": "Cessna 172", "scale": 1,
+    "design": {"mass_kg": 1150.7, "cruise_speed_ms": 66.8, "altitude_m": 1524, "pitch_inertia_kg_m2": 1824.9},
+    "published": {"weave_speed": [3.38, 3.38], "weave": [0.203, 0.203], "spiral": [-1.1, -1.1], "roll_time": [0.08, 0.081]}
+  },
+  {
+    "name": "Ultra Stick 120", "what": "1.9 m drone, NASA's simulation built on wind tunnel tests", "shape": "Ultra Stick 120", "scale": 1,
+    "design": {"mass_kg": 7.411, "cruise_speed_ms": 23, "altitude_m": 100, "pitch_inertia_kg_m2": 1.01},
+    "published": {"weave_speed": [3.99, 5.44], "weave": [0.29, 0.292], "spiral": [-3.04, -3.04], "roll_time": [0.082, 0.109]}
+  },
+  {
+    "name": "Ultra Stick 25e", "what": "1.27 m drone, measured in flight", "shape": "Ultra Stick 120", "scale": 0.658,
+    "design": {"mass_kg": 1.959, "cruise_speed_ms": 19, "altitude_m": 250, "pitch_inertia_kg_m2": 0.0864},
+    "published": {"weave_speed": [4.91, 4.96], "weave": [0.33, 0.363], "spiral": [-3.1, -2.0], "roll_time": [0.079, 0.080]}
+  }
+]

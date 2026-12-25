@@ -26,6 +26,8 @@ The design gets its most serious label: Catastrophic, then Can't say, Dynamic, S
 | How fast the nose corrects itself (scaled, see below) | below 1.5 | 1.5 to 3.3 | above 3.3 | |
 | How well the bobbing dies out (damping ratio) | below 0 | 0 to 0.3 | above 0.3 | |
 | Straightening after a sideways push (% of textbook target) | below 0 | 0 to 80 | above 80 | |
+| Weaving from side to side (damping ratio) | below 0 | 0 to 0.08 | above 0.08 | |
+| Growth of a small bank, 1.8 m span (% per second, see below) | | above 8.6 | below 8.6 | |
 
 A design can set its own Pass limits in its `requirements` block. If it sets a highest stall speed, going over it is Dynamic.
 
@@ -75,11 +77,22 @@ This check needs the fin's height and chord, the body's depth and the length. Th
 - **The target.** Raymer's design textbook suggests about 0.001 per degree for slow aircraft. The label uses the percentage of that target.
 - **Our Pass line of 80%.** The Ultra Stick 25e, a research drone that flies well, was measured in flight at about 82% (converted by us from the published value, ignoring small cross terms). So 100% would be too strict for small aircraft.
 - **Below 0** the body wins, and the nose swings further away.
-- **Weak spots.** The body's effect is a rule of thumb. The pass line rests on one textbook and one drone. Rolling, weaving (Dutch roll) and slow spiral turns are not checked, so a fin that is too large is not flagged.
+- **Weak spots.** The body's effect is a rule of thumb. The pass line rests on one textbook and one drone. A fin that is too large shows up in the spiral check below.
 
 | Aircraft | Published | Ours |
 |---|---|---|
 | Cessna 172, from its shape (body depth approximate) | 113% of target | about 129% (range 49 to 177) |
+
+## Weaving and spirals
+
+These two checks need the same things as the last one, and are left out if the fin cannot hold the aircraft straight.
+
+- **Weaving** (engineers call it Dutch roll): after a push, the tail swings from side to side while the wings rock. A small fin with a lot of dihedral makes it worse. The line of 0.08 is the US military standard MIL-F-8785C for light aircraft in cruise, its best grade.
+- **Spiral:** fly with a slight bank and touch nothing. Does the bank grow, or do the wings level themselves? A very large fin or a flat wing makes it grow. The same standard wants a bank to take at least 20 seconds to double. Small aircraft live faster, so that time is multiplied by the square root of span / 11 m (about a Cessna 172). Growing faster than that is Dynamic and never Catastrophic (OURS), because it is slow and easy to correct, and many good aircraft do it a little.
+- **Rolling** is reported, not judged. NASA found that light aircraft and drones stop rolling more than ten times faster than the standard asks.
+- **The range.** Real aircraft differ from the solver in where the wing sits on the body (we do not ask, and it changes how slip and yaw roll the aircraft), yaw damping, yaw from roll, fin strength, and how the weight is spread. These have nothing to do with each other, so they are combined as the root of the sum of their squares, not all at their worst together (OURS). The top end of the damping, which decides no label, is the widest one.
+- **How well it matches** is in [WHOLE_AIRCRAFT.md](WHOLE_AIRCRAFT.md). The Cessna is close. Two drones settle better than our best guess, so this errs on the careful side.
+- **For a drone nobody watches,** a growing bank matters more than for a pilot: an autopilot has to be able to correct it.
 
 ## The load picture
 
@@ -127,5 +140,6 @@ The 80% line for straightening. The upper static margin line of 30, the 3 m/s gu
 - D. Raymer, *Aircraft Design: A Conceptual Approach*: yaw target (tabulated in [IIT Madras notes](https://archive.nptel.ac.in/content/storage2/courses/101106035/lec48.pdf)) and body effect, equation 16.50
 - Cessna 172 [fin sizes](http://www.temporal.com.au/c172.pdf) and [stability values](https://de3mirror.flightgear.org/fgdata/fgdata_2020_3/Aircraft-uiuc/models/cessna172/linear.html)
 - R. Gilruth and M. White, *Analysis and Prediction of Longitudinal Stability of Airplanes*, [NACA Report 711](https://ntrs.nasa.gov/citations/19930091789), 1941: what the body and propeller cost
+- MIL-F-8785C: weaving and spiral lines ([text of the standard](http://www2.coe.pku.edu.cn/tpic/2011971042474.pdf)), and [NASA/CR-2020-220564](https://ntrs.nasa.gov/citations/20200002019), appendix E, on using them for small drones
 - NASA TN D-5857, the Navion in a full-scale tunnel, and the Ultra Stick 120: see [WHOLE_AIRCRAFT.md](WHOLE_AIRCRAFT.md)
 - A. Dorobantu and colleagues, *System Identification for Small, Low-Cost, Fixed-Wing Unmanned Aircraft*, University of Minnesota: Ultra Stick 25e flight data
