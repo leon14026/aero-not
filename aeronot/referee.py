@@ -72,6 +72,13 @@ def envelope(d, n):
     return out
 
 
+def stability_note(n):
+    """Which details would narrow the pitch stability range."""
+    missing = [text for key, text in (("body_loss_pct", "the length and the body's depth and width"),
+                                      ("prop_loss_pct", "the propeller (motor block)")) if n[key] is None]
+    return f"The pitch stability range is wider because these are missing: {' and '.join(missing)}." if missing else ""
+
+
 def check(d):
     n = physics.analyse(d)
     lim = {k: d.get("requirements." + k) if d.get("requirements." + k) is not None else v
@@ -98,7 +105,8 @@ def check(d):
     add("gust", f"Lift left in a {lim['gust_ms']:g} m/s upward gust", "x",
         g * lift_low, g, g * lift_high)
     sm = n["static_margin_pct"]
-    add("stability", "Pitch stability (static margin)", "% chord", sm - rules.SM_BAND_PTS, sm, sm + rules.SM_BAND_PTS)
+    add("stability", "Pitch stability (static margin)", "% chord", n["static_margin_low_pct"], sm, n["static_margin_high_pct"],
+        note=stability_note(n))
     t = n["tail_trim_deg"]
     add("trim", "Tail angle change to fly level", "deg", t - rules.TRIM_BAND_DEG, t, t + rules.TRIM_BAND_DEG,
         note="" if n["drag_n"] == n["drag_n"] else  # NaN: no steady flight to work out drag for

@@ -33,6 +33,7 @@ NO_DEFAULT = {  # optional; the related check changes or is skipped when absent
     "length_m": (0.1, 20),
     "pitch_inertia_kg_m2": (1e-5, 500),
     "body_depth_m": (0.005, 4),
+    "body_width_m": (0.005, 4),
     "fin.height_m": (0, 5),  # 0 means there is no fin
     "fin.chord_m": (0.02, 3),
     "fin.x_m": (0.05, 20),
@@ -45,6 +46,7 @@ NO_DEFAULT = {  # optional; the related check changes or is skipped when absent
     "power.battery_cells": (1, 14),
     "power.battery_mah": (50, 60000),
     "power.motors": (1, 8),
+    "power.prop_x_m": (-10, 20),
     "requirements.max_stall_speed_ms": (1, 60),
     "requirements.speed_ratio_min": (1, 5),
     "requirements.static_margin_min_pct": (0, 50),

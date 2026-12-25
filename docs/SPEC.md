@@ -54,6 +54,7 @@ Positions are measured backwards from the front edge of the wing root.
 | `fin.height_m`, `fin.chord_m` | Vertical tail: height, and average chord of fin and rudder together. Turns on the check for straightening after a sideways push, and then needs `body_depth_m` and `length_m` too. A height of 0 means there is no fin. |
 | `fin.x_m` | Front edge of the wing root to front edge of the fin. Without it, the fin lines up with the tail. Its lower edge is at the height of the tail, or at the wing for a T-tail. |
 | `body_depth_m` | Tallest part of the body, without wing or fin. Needed with a fin, because the body works against it. |
+| `body_width_m` | Widest part of the body. With the length, it sets how much pitch stability the body costs. Without it, the body is taken to be as wide as it is deep. |
 | `pitch_inertia_kg_m2` | Measured or CAD pitch inertia. Without it, it is estimated from the length, with a wide range. |
 | `thrust_n` | Available thrust at cruise speed. Turns on the thrust check. Not together with a `power` block. |
 | `extra_drag_area_m2` | Drag area of everything except wing and tail (drag coefficient times area). Without it, the thrust check can fail but never pass. |
@@ -81,3 +82,4 @@ The `power` block works out the thrust at any speed, so it turns on the thrust c
 | `power.prop_make` | `apc` or `other` (default). APC propellers get narrower ranges |
 | `power.motor_max_a` | The motor's current limit, to warn when full throttle goes over it |
 | `power.motors` | How many motors, sharing one battery (default 1) |
+| `power.prop_x_m` | Where the propeller is, behind the front edge of the wing root. Negative is ahead of it. Default: at the nose. Give it for wing-mounted or pusher propellers |

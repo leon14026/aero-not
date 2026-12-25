@@ -239,7 +239,7 @@ function show(answer) {
   box.append(make("div", { className: "headline" }, make("h2", { className: css(r.verdict), textContent: tidy(r.words) }), make("p", { textContent: why })));
   if (r.outside_model.length) box.append(make("ul", { className: "reasons" }, ...r.outside_model.map((t) => make("li", { textContent: t }))));
   for (const c of r.checks) box.append(row(c));
-  box.append(make("p", { className: "key", textContent: "Each bar is the likely range, with a tick at the best guess. The shaded zone is where it passes. Ranges for airfoil lift and drag come from wind tunnel tests; the rest are engineering estimates." }));
+  box.append(make("p", { className: "key", textContent: "Each bar is the likely range, with a tick at the best guess. The shaded zone is where it passes. Ranges for airfoil lift and drag come from wind tunnel tests, and those for pitch and sideways stability from whole aircraft; the rest are engineering estimates." }));
 
   box.append(airBox);
   const n = r.numbers, bare = r.drag_known ? "" : ", no body";

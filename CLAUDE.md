@@ -10,7 +10,7 @@ There are two jobs here. Work out which one the user wants.
 2. Write what the user told you into `designs/<name>.json`, using `docs/SPEC.md`. Convert units and say so.
 3. Run `python -m aeronot check designs/<name>.json`. If it answers "Ask:", put those questions to the user together, in plain words.
 4. Ask for the length, nose to tail, if it is missing: it is optional, but it turns on the motion checks. Do the same for the vertical tail (`fin.height_m`, `fin.chord_m`) and `body_depth_m`, which turn on the sideways check. Never call a design safe sideways if the fin was not given.
-   If they have the parts, ask for each one's weight and place and use `parts` instead of a total mass and balance point. It narrows the motion checks.
+   If they have the parts, ask for each one's weight and place and use `parts` instead of a total mass and balance point. It narrows the motion checks. The body's width and the `power` block narrow the pitch stability range, so ask for them when it says "possibly" or Can't say.
 5. If the user doesn't know a value, offer a sensible one and say why. Once they agree, use it and list the field under `"assumed"`.
 6. Explain the result: the label first, in plain words, then the check that decided it, then one or two changes worth trying. When pitch stability is what makes it Can't say, the report's balance section gives the balance points that pass for certain.
 7. Run `python -m aeronot stress designs/<name>.json` when a design passes, or when they ask what could go wrong.
@@ -47,7 +47,7 @@ Rules for this job:
 
 - Work in small sprints from `docs/BACKLOG.md`. Update it in the same pull request.
 - `aeronot/spec.py` reads the design, `physics.py` calculates, `rules.py` holds every label, limit and error band, `referee.py` decides, `report.py` prints.
-- The solver sees wing, tail and fin only. `rules.SM_SHIFT_PTS` corrects its pitch stability for the body and propeller. `scripts/measure_aircraft.py` compares with measured aircraft (`docs/aircraft.json`) and writes `docs/WHOLE_AIRCRAFT.md`: run it after changing the physics or a range.
+- The solver sees wing, tail and fin only. `physics.stability_losses` corrects its pitch stability for the body and propeller. `scripts/measure_aircraft.py` compares with measured aircraft (`docs/aircraft.json`, `docs/naca711.json`) and writes `docs/WHOLE_AIRCRAFT.md`: run it after changing the physics or a range.
 - `balance.py` adds up a parts list and finds where the balance point may sit. It decides no label.
 - `analysis.py` does the Analyze page (`web/analyze.html`): speed sweep, stall map and airfoil curves. It decides no label, and its cruise drag must match `physics.analyse`.
 - `power.py` is the motor, propeller and battery. Its formula and ranges come from docs/PROPULSION.md: the UIUC propeller tables behind it state no reuse terms, so never commit them.

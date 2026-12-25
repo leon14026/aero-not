@@ -71,9 +71,15 @@ WING_CLMAX_FACTOR = 0.9            # a finite wing stalls before its airfoil doe
 WING_LIFT = (0.90, 1.05)           # how far a real wing strays from that factor. Low end MEASURED (docs/WHOLE_AIRCRAFT.md), high end ASSUMED
 INDUCED_DRAG = (0.95, 1.10)        # ASSUMED
 BODY_DRAG = (0.80, 1.30)           # ASSUMED: the user's own drag area is rarely exact
-# MEASURED on three whole aircraft (docs/WHOLE_AIRCRAFT.md): 4 to 14 points of chord less stable than wing and tail alone.
-# So the range runs from no loss at all (a slim body, no propeller wash) to 15 points.
-SM_SHIFT_PTS, SM_BAND_PTS = -7.5, 7.5  # added to the solver's static margin, then the range either side
+# Pitch stability lost to the body and the propeller, from NACA Report 711 (flight tests of 15 aircraft). MEASURED: see
+# docs/WHOLE_AIRCRAFT.md. The solver sees neither.
+BODY_FACTOR = ((10, 20, 30, 40, 50, 60), (0.07, 0.28, 0.59, 0.98, 1.63, 2.72))  # wing quarter chord, % of length from the nose: K
+PROP_FACTOR = 0.65                 # stability with the propeller idling and at cruise power was "very nearly the same"
+# Real minus ours, once both are taken off. Nine full-size aircraft in flight: -2.4 to +2.1. Low end: the Ultra Stick 120 (-7) and
+# the Navion at climb power (-5.5). High end: the Cessna 172 (+3).
+SM_LOW_PTS, SM_HIGH_PTS = -7.5, 3.5
+PROP_UNKNOWN_PTS = (0.0, 4.0, 8.0)  # no propeller given. The nine aircraft lost 2.6 to 7.9, and a glider loses nothing
+LOSS_UNKNOWN_PTS = (0.0, 7.5, 15.0)  # no body size given either: the whole spread that was measured, 1.4 to 14
 TRIM_BAND_DEG = 2.0                # ASSUMED. One aircraft checked, within 2 (docs/WHOLE_AIRCRAFT.md)
 # How spread out the weight is: pitch radius of gyration / half the length (low, best, high).
 # From published values: Cessna 172 0.31, Ultra Stick 25e 0.40 to 0.52, Ultra Stick 120 0.56.
