@@ -59,6 +59,7 @@ Rules for this job:
 - A new design field goes in `spec.py`, `docs/SPEC.md` and `web/fields.json`. Put text from a design on the page with `textContent` only, because designs arrive from shared links.
 - Pushing to `main` publishes the live site once the repository is public. Ask the owner first.
 - A solver version bump changes `requirements.txt` and `requirements-web.txt` together.
+- `scripts/build_site.py` collects the licence of every package the site serves and lists it on `web/licences.html`. A Pyodide version bump also needs new texts in `web/licences/`: the build stops until they match.
 - Run `pip install -r requirements-dev.txt` and `python -m pytest -q` before every commit.
 - A changed label or line changes `docs/LABELS.md` too, with its source or the word OURS.
 - A new physics feature needs a test against outside evidence: tunnel data or a hand calculation. A changed error band needs its source in the comment. Bands marked MEASURED come from `scripts/measure_ranges.py`: run it again after a solver version bump. The UIUC data files it reads have their own licence, so never commit them.

@@ -125,4 +125,4 @@ The referee's ranges for airfoil lift and drag cover these results. Details are 
 
 ## Licence
 
-The code in this repository is under the [MIT licence](LICENSE): use it, change it and share it, and keep the copyright notice. The packages and typeface listed above keep their own licences.
+The code in this repository is under the [MIT licence](LICENSE): use it, change it and share it, and keep the copyright notice. The packages and typeface listed above keep their own licences. The web page serves all of their texts on its Licences page, which the build puts together from the packages. [CasADi](https://web.casadi.org) is under the LGPL.
