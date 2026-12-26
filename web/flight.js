@@ -46,6 +46,7 @@ export function launch(m, height = 30) {
     time: 0, state: "flying", alpha: m.alpha, slip: 0, speed: v, stalled: 0, load: 1, left: 0, gear: gear(m), ground: false, flown: true };
 }
 
+const stallAngles = (m) => [(m.CL_max - m.CL_0) / m.CL_alpha, (-0.75 * m.CL_max - m.CL_0) / m.CL_alpha];
 // stick: { pitch, roll, yaw } from -1 to 1, throttle from 0 to 1. wind: air movement in the world, m/s.
 const along = (line, x) => { const i = line.findIndex((p) => p[0] > x); if (i < 1) return line[i ? line.length - 1 : 0][1]; const [a, b] = [line[i - 1], line[i]]; return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]); };
 export function forces(m, s, stick, wind) {
@@ -54,7 +55,7 @@ export function forces(m, s, stick, wind) {
   const push = 0.5 * m.density * V * V * m.area, half = m.span / (2 * V), chord = m.chord / (2 * V), [p, q, r] = s.w;
 
   // Lift follows a straight line up to the stall, then falls to what a flat plate makes (ESTIMATE).
-  const top = (m.CL_max - m.CL_0) / m.CL_alpha, bottom = (-0.75 * m.CL_max - m.CL_0) / m.CL_alpha;
+  const [top, bottom] = stallAngles(m);
   const over = Math.max(alpha - top, bottom - alpha), gone = 1 / (1 + Math.exp(-clamp(over * 45 - 1.5, -30, 30)));
   const line = m.CL_0 + m.CL_alpha * clamp(alpha, -0.7, 0.7) + m.CL_q * q * chord + m.CL_elevator * stick.pitch;
   const plate = Math.sin(2 * alpha);
@@ -137,6 +138,30 @@ export function fly(m, s, stick, wind, seconds) {
     else if (s.flown && s.ground && Math.hypot(...s.v) < 1) { s.state = "landed"; s.why = ""; s.home = s.at[0] > -5 && s.at[0] < s.gear.length && Math.abs(s.at[1]) < s.gear.width / 2; }
   }
   return s;
+}
+
+// Where the air meets the aircraft, for the game's steadiness gauge. up: 0 at the cruise angle, 1 where the wing stalls
+// (-1 is the upside-down stall). side: 1 at 15 degrees of slip, positive when the air comes from the right.
+export function airflow(m, s) {
+  const [top, bottom] = stallAngles(m), off = s.alpha - m.alpha;
+  return { up: off / Math.max(off > 0 ? top - m.alpha : m.alpha - bottom, 0.02), side: s.slip / (15 * Math.PI / 180) };
+}
+// The gauge's word for the last two seconds of that dot. It describes this moment of flight, never the design's label.
+export function steadiness(trail, stalled) {
+  const now = trail[trail.length - 1];
+  if (!now) return "Steady";
+  if (stalled > 0.5) return "Stalled";
+  if (now.up > 0.8) return "Near stall";
+  if (Math.abs(now.side) > 0.8) return "Sliding";
+  const swing = (k) => Math.max(...trail.map((p) => p[k])) - Math.min(...trail.map((p) => p[k]));
+  return Math.max(swing("up"), swing("side")) > 0.45 ? "Swinging" : "Steady";
+}
+// The wind as the pilot meets it: how fast, and how much of it blows forwards and to the right, seen from the nose.
+export function windSeen(s, wind) {
+  const { yaw } = angles(s.q), [c, n] = [Math.cos(yaw), Math.sin(yaw)], ahead = wind[0] * c + wind[1] * n, right = wind[1] * c - wind[0] * n;
+  const speed = Math.hypot(ahead, right);
+  const from = speed < 0.3 ? "Calm" : Math.abs(ahead) >= Math.abs(right) ? (ahead < 0 ? "Headwind" : "Tailwind") : right > 0 ? "From left" : "From right";
+  return { ahead, right, speed, from };
 }
 
 // Help with banking: the arrow keys ask for a bank angle and this holds it. It never touches pitch,

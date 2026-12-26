@@ -24,7 +24,7 @@ Live page: https://leon14026.github.io/aero-not/. Fill in the form, or load an e
 
 ## Fly it
 
-**Fly it** on the web page puts you behind your own design: keyboard or touch, wind if you want it, a take-off, eight hoops round a circuit, and a landing. The examples include the same trainer with one thing wrong at a time, so you can feel what Sluggish, Dynamic and Catastrophic mean.
+**Fly it** on the web page puts you behind your own design: keyboard or touch, wind if you want it, a take-off, eight hoops round a circuit, and a landing. A steadiness gauge shows how close the wing is to stalling and whether the aircraft settles after a bump, and a wind reader shows where the wind comes from. The examples include the same trainer with one thing wrong at a time, so you can feel what Sluggish, Dynamic and Catastrophic mean.
 
 How it answers angle, slip, roll and turn comes from the same solver as the labels. Control strength, sideways weight spread, thrust at different speeds, the wheels and everything after a stall are estimates, and the game lists them. It decides no label, and flying well in it does not show that the real aircraft would.
 

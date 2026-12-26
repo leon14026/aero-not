@@ -1,5 +1,5 @@
 // The flying game: scenery, controls and rules. The motion is in flight.js, the numbers come from the engine.
-import { angles, clamp, course, fly, launch, levelWings, park, passed, turn } from "./flight.js";
+import { airflow, angles, clamp, course, fly, launch, levelWings, park, passed, steadiness, turn, windSeen } from "./flight.js";
 
 const $ = (id) => document.getElementById(id);
 const touchy = matchMedia("(pointer: coarse)").matches;
@@ -26,7 +26,7 @@ function prepare(design) {
   waitingFor = design;
   mode = "loading"; ship = null;
   card("Getting your aircraft ready", solverReady ? "Working out how it flies." : "Starting the solver.");
-  $("progress").hidden = solverReady; $("setup").hidden = true; $("feel").hidden = true; $("dials").hidden = true;
+  $("progress").hidden = solverReady; $("setup").hidden = true; $("feel").hidden = true; $("dials").hidden = $("gauges").hidden = true;
   if (solverReady) worker.postMessage({ id: ++asked, kind: "fly", text: JSON.stringify(design) });
 }
 function ready(answer) {
@@ -50,13 +50,14 @@ function card(title, text, button) {
 // --- Playing ---
 function reset() {
   const grounded = start === "runway";
+  trail = []; air = [0, 0, 0];
   ship = grounded ? park(model) : launch(model); hoops = course(model); next = 0; hits = 0; cheer = -9; news = ""; gust = [0, 0, 0]; stalledAt = -9; camera = null;
   stick = { pitch: 0, roll: 0, yaw: 0, throttle: grounded ? 0 : model.throttle };
   showLever();
   // Runways point into the wind, so it comes from ahead, up to 35 degrees off.
   const far = Math.PI + (Math.random() - 0.5) * 1.2, blow = { calm: 0, breeze: 0.12, gusty: 0.22 }[wind] * model.cruise_speed;
   steady = [blow * Math.cos(far), blow * Math.sin(far), 0];
-  mode = "ready"; $("dials").hidden = false; $("alarm").textContent = "";
+  mode = "ready"; $("dials").hidden = $("gauges").hidden = false; $("alarm").textContent = "";
 }
 function go() {
   if (!model) return;
@@ -85,7 +86,7 @@ function best() {
   if (!(old <= time)) { all[key] = time; try { localStorage.setItem(BEST, JSON.stringify(all)); } catch { /* private window */ } }
   return ` Course time ${time.toFixed(1)} s${old === undefined ? "." : time < old ? `, beating your ${old.toFixed(1)} s.` : `. Your best is ${old.toFixed(1)} s.`}`;
 }
-let finish = 0, cheer = -9, news = "";
+let trail = [], air = [0, 0, 0], finish = 0, cheer = -9, news = "";
 function play(dt) {
   const on = (...names) => (names.some((k) => keys.has(k)) ? 1 : 0), ease = (now, want, rate) => now + clamp(want - now, -rate * dt, rate * dt);
   let up = on("ArrowUp") - on("ArrowDown"), over_ = on("ArrowRight") - on("ArrowLeft");
@@ -104,7 +105,11 @@ function play(dt) {
   const rough = { calm: 0, breeze: 0.04, gusty: 0.13 }[wind] * model.cruise_speed, keep = Math.exp(-dt / 0.9);
   gust = gust.map((v, i) => v * keep + (Math.random() + Math.random() + Math.random() - 1.5) * 2 * rough * (i === 2 ? 0.7 : 1) * Math.sqrt(1 - keep * keep));
   const from = [...ship.at], near = clamp(-ship.at[2] / 8, 0.25, 1); // less wind close to the ground
-  fly(model, ship, stick, steady.map((v, i) => (v + gust[i]) * near), dt);
+  air = steady.map((v, i) => (v + gust[i]) * near);
+  fly(model, ship, stick, air, dt);
+  if (ship.ground) trail = [];
+  else trail.push({ time: ship.time, ...airflow(model, ship) });
+  while (trail.length && trail[0].time < ship.time - 2) trail.shift();
   if (ship.stalled > 0.5) stalledAt = ship.time;
   const how = next < hoops.length ? passed(hoops[next], from, ship.at) : 0;
   if (how) {
@@ -178,6 +183,8 @@ function draw() {
 
   const things = [];
   for (const t of trees) { if (Math.abs(t.y) < ship.gear.width * 1.5 + 8 && t.x < ship.gear.length * 2) continue; const far = Math.hypot(t.x - camera[0], t.y - camera[1]); if (far < 520) things.push({ far: see([t.x, t.y, 0])[2], draw: () => tree(t, far, shape, eye) }); }
+  const pole = [30, ship.gear.width / 2 + 7]; // the windsock, beside the start of the runway
+  things.push({ far: see([...pole, 0])[2], draw: () => sock(pole, shape) });
   hoops.forEach((o, i) => things.push({ far: see(o.at)[2], draw: () => hoop(o, i, shape, see, spot) }));
   for (const p of parts) things.push({ far: p.points.reduce((s, q) => s + see(q)[2], 0) / p.points.length + (p.lift || 0), draw: () => shape(p.points, p.fill, ["rgba(22,50,74,.55)", 0.8]) });
   things.sort((a, b) => b.far - a.far);
@@ -200,6 +207,12 @@ function tree(t, far, shape, eye) {
   const [rx, ry] = [-eye.sa, eye.ca], w = t.h * 0.27, at = (s, z) => [t.x + rx * s, t.y + ry * s, -z];
   shape([at(-w * 0.12, 0), at(w * 0.12, 0), at(w * 0.12, t.h * 0.3), at(-w * 0.12, t.h * 0.3)], mix([92, 72, 52], far));
   shape([at(-w, t.h * 0.2), at(w, t.h * 0.2), at(0, t.h)], mix([44 + t.c * 24, 96 + t.c * 26, 58], far));
+}
+function sock([x, y], shape) { // it points downwind and lifts as the wind grows. How far it lifts is only a picture
+  const high = 5, blow = Math.hypot(steady[0], steady[1]), way = blow ? Math.atan2(steady[1], steady[0]) : 0, lift = clamp(blow / 5, 0, 1) * 1.45 + 0.06;
+  const at = (f, r) => { const l = 3.4 * f, out = Math.sin(lift) * l, down = Math.cos(lift) * l; return [x + Math.cos(way) * (out + Math.cos(lift) * r), y + Math.sin(way) * (out + Math.cos(lift) * r), -high + down - Math.sin(lift) * r]; };
+  shape([[x, y, 0], [x, y, -high - 0.3]], null, ["#5b6a74", 2.5], false);
+  for (let i = 0; i < 5; i++) { const [a, b] = [i / 5, (i + 1) / 5], r = (f) => 0.55 - 0.3 * f; shape([at(a, r(a)), at(b, r(b)), at(b, -r(b)), at(a, -r(a))], i % 2 ? "#fff" : "#f26a1c", ["rgba(22,50,74,.4)", 0.8]); }
 }
 function hoop(o, i, shape, see, spot) {
   const [nx, ny] = [-Math.sin(o.way), Math.cos(o.way)], ring = Array.from({ length: 32 }, (_, k) => { const a = k / 16 * Math.PI, c = Math.cos(a) * o.size; return [o.at[0] + nx * c, o.at[1] + ny * c, o.at[2] - Math.sin(a) * o.size]; });
@@ -252,9 +265,26 @@ function airframe() { // the design's own shape, placed in the world
 function dials() {
   $("speed").textContent = `${ship.speed.toFixed(0)} m/s`; $("height").textContent = `${Math.max(0, -ship.at[2]).toFixed(0)} m`;
   $("power").textContent = `${Math.round(stick.throttle * 100)}%`; $("hoops").textContent = `${hits} of ${hoops.length}`; $("clock").textContent = `${ship.time.toFixed(0)} s`;
+  gauges();
   const lift = ship.gear.lift.toFixed(0), go_ = !ship.flown && (stick.throttle < 0.95 ? (touchy ? "Push the throttle all the way up" : "Hold W for full power") : ship.speed < ship.gear.lift ? `Lift off at ${lift} m/s` : "Nose up");
   const alarm = mode !== "flying" ? "" : go_ ? go_ : ship.ground ? (stick.throttle > 0.02 ? "Close the throttle to stop" : "Braking") : ship.stalled > 0.5 ? "Stalled: nose down" : ship.time - cheer < (next === hoops.length ? 3 : 1.4) ? news : "";
   if ($("alarm").textContent !== alarm) $("alarm").textContent = alarm;
+}
+// Both gauges read the motion that is already worked out. They decide nothing.
+const dial = (name) => { const box = $(name), find = (q) => box.querySelector(q); return { box, word: find("b"), dot: find(".dot"), trail: find(".trail"), arrow: find(".arrow") }; };
+const steadyDial = dial("steady"), windDial = dial("wind");
+const say = (el, text) => { if (el.textContent !== text) el.textContent = text; };
+function gauges() {
+  const spot = ({ up, side }) => { const x = side * 37, y = -up * 37, k = Math.min(1, 40 / (Math.hypot(x, y) || 1)); return [x * k, y * k].map((v) => v.toFixed(1)); };
+  const word = ship.ground ? "On wheels" : steadiness(trail, ship.stalled), [x, y] = trail.length ? spot(trail[trail.length - 1]) : [0, 0];
+  say(steadyDial.word, word); steadyDial.box.classList.toggle("warn", word !== "Steady" && !ship.ground);
+  steadyDial.dot.setAttribute("cx", x); steadyDial.dot.setAttribute("cy", y);
+  steadyDial.trail.setAttribute("points", trail.map((p) => spot(p).join(",")).join(" "));
+  const seen = windSeen(ship, air);
+  say(windDial.word, seen.from === "Calm" ? "Calm" : `${seen.from} ${seen.speed.toFixed(0)}`);
+  windDial.arrow.style.display = seen.from === "Calm" ? "none" : "";
+  // The arrow sits on the side the wind comes from and points at the aircraft.
+  windDial.arrow.setAttribute("transform", `rotate(${(Math.atan2(-seen.right, seen.ahead * -1) * 180 / Math.PI).toFixed(0)})`);
 }
 let last = 0;
 function frame(now) {

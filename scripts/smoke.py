@@ -131,6 +131,8 @@ with sync_playwright() as p:
     page.click("#go")
     page.wait_for_function("parseInt(document.querySelector('#clock').textContent) >= 2", timeout=60_000)
     print("game:", page.inner_text("#who"), "|", " ".join(page.inner_text("#dials").split()))
+    if page.inner_text("#wind b") != "Calm" or page.inner_text("#steady b") not in ("On wheels", "Steady", "Swinging"):
+        errors.append("the gauges in the game are not reading")
     if page.is_visible("#card"):
         errors.append("the game stopped within 2 seconds of level flight")
     phone(browser, page.url.split("#")[0])

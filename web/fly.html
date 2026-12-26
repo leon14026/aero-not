@@ -25,6 +25,16 @@
     <div><dt>Speed</dt><dd id="speed"></dd></div><div><dt>Height</dt><dd id="height"></dd></div>
     <div><dt>Throttle</dt><dd id="power"></dd></div><div><dt>Hoops</dt><dd id="hoops"></dd></div><div><dt>Time</dt><dd id="clock"></dd></div>
   </dl>
+  <div id="gauges" hidden>
+    <figure id="steady">
+      <svg viewBox="-50 -50 100 100" aria-hidden="true"><circle class="face" r="47"/><path class="limit" d="M-37.6 -28.2A47 47 0 0 1 37.6 -28.2Z"/><circle class="ring" r="21"/><path class="ring" d="M-47 0H47M0 -47V47"/><polyline class="trail"/><circle class="dot" r="6"/></svg>
+      <figcaption><span>Steadiness</span><b></b></figcaption>
+    </figure>
+    <figure id="wind">
+      <svg viewBox="-50 -50 100 100" aria-hidden="true"><circle class="face" r="47"/><path class="plane" d="M0 -17L3 -7L19 0V4L3 2L2 11L7 15V17H-7V15L-2 11L-3 2L-19 4V0L-3 -7Z"/><path class="arrow" d="M0 -20L-9 -40H-3.5V-47H3.5V-40H9Z"/></svg>
+      <figcaption><span>Wind, m/s</span><b></b></figcaption>
+    </figure>
+  </div>
   <p id="alarm" role="status"></p>
   <div id="zone" class="touch" aria-hidden="true"><div id="stick"><i></i></div></div>
   <label id="lever" class="touch"><i></i><span>Throttle</span><input class="sr" type="range" min="0" max="100" aria-label="Throttle"></label>
@@ -48,6 +58,7 @@
         <tr><th scope="row">W / S</th><td>More / less throttle</td></tr><tr><th scope="row">A / D</th><td>Rudder</td></tr>
         <tr><th scope="row">Space / R</th><td>Pause / start again</td></tr>
       </tbody></table>
+      <p class="reads"><b>Steadiness:</b> the dot sits in the middle in level cruise. Up means closer to a stall, sideways means sliding. A steady design brings it back by itself. <b>Wind:</b> the arrow shows which way the air blows, with your nose pointing up.</p>
       <p id="guesses"></p>
     </div>
   </section>
