@@ -204,5 +204,45 @@
     "propeller": {
       "diameter_in": 76
     }
+  },
+  {
+    "name": "Half-scale Pioneer",
+    "what": "2.5 m twin-boom drone with a rear propeller, neutral point measured in flight",
+    "design": {
+      "mass_kg": 12.7,
+      "cruise_speed_ms": 24,
+      "cg_x_m": 0.0915,
+      "length_m": 1.804,
+      "body_depth_m": 0.164,
+      "wing": {
+        "position": "high",
+        "span_m": 2.496,
+        "root_chord_m": 0.2774,
+        "tip_chord_m": 0.2774,
+        "airfoil": "clarky"
+      },
+      "tail": {
+        "span_m": 0.466,
+        "chord_m": 0.152,
+        "x_m": 0.986
+      },
+      "fin": {
+        "height_m": 0.308,
+        "chord_m": 0.152,
+        "x_m": 0.986
+      },
+      "body_width_m": 0.164
+    },
+    "measured": {
+      "static_margin_pct": [
+        8.2,
+        8.2
+      ]
+    },
+    "caution": "The flight tests put the neutral point at 41.2% of chord, so the margin is 8.2 at a balance point of 33%. The report gives no error for it, and two calculations it quotes were higher (47, and 51 for the full-size aircraft). The shape comes from a poor scan. The tail's distance is not printed: we worked it out from the printed tail volumes, and the two tails agree. The height of the tail, the body's width and the airspeed are approximate, and its two fins are entered as one.",
+    "propeller": {
+      "diameter_in": 14,
+      "x_m": 0.605
+    }
   }
 ]

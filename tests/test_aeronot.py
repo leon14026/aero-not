@@ -404,6 +404,18 @@ def test_stability_losses_match_a_hand_calculation():
     assert n["static_margin_pct"] == pytest.approx(n["static_margin_solver_pct"] - n["body_loss_pct"] - n["prop_loss_pct"])
     pusher = physics.analyse(d | {"power.prop_x_m": 0.4})
     assert pusher["prop_loss_pct"] == 0
+    # A rear propeller raises only the top of the range, by the same formula with the distance the other way round.
+    middle = physics.analyse(d | {"power.prop_x_m": 0.09})  # at the balance point: no loss and no help
+    assert pusher["static_margin_high_pct"] - middle["static_margin_high_pct"] == pytest.approx(0.65 * 0.254 ** 2 * (0.4 - 0.09) / size, rel=1e-6)
+    assert all(pusher[k] == pytest.approx(middle[k]) for k in ("static_margin_pct", "static_margin_low_pct"))
+
+
+def test_the_pioneer_drone_needs_its_rear_propeller_to_fit_the_range():
+    """Its neutral point was measured in flight. Without the propeller's help the range stops short of it."""
+    a = next(x for x in AIRCRAFT if x["name"] == "Half-scale Pioneer")
+    seen = a["measured"]["static_margin_pct"][0]
+    assert physics.analyse(measure_aircraft.load(a))["static_margin_high_pct"] > seen
+    assert physics.analyse(measure_aircraft.load(a | {"propeller": {"diameter_in": 0}}))["static_margin_high_pct"] < seen
 
 
 def test_knowing_the_body_and_propeller_narrows_the_range():

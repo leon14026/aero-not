@@ -22,7 +22,8 @@ from aeronot import physics, rules, sideways, spec  # noqa: E402
 def load(a):
     """The design as the engine sees it. Full-size aircraft are heavier than the referee accepts, so the weight goes in last."""
     kg = a["design"]["mass_kg"]
-    return spec.parse({**a["design"], "name": a["name"], "mass_kg": min(kg, 20)}) | {"mass_kg": kg, "power.prop_diameter_in": a["propeller"]["diameter_in"]}
+    return spec.parse({**a["design"], "name": a["name"], "mass_kg": min(kg, 20)}) | {"mass_kg": kg, "power.prop_diameter_in": a["propeller"]["diameter_in"],
+                                                                                   "power.prop_x_m": a["propeller"].get("x_m")}
 
 
 def flown(r):
@@ -115,7 +116,7 @@ def report(aircraft, naca, sides):
     span = lambda a, b, k: f"{a:.{k}f}" if f"{a:.{k}f}" == f"{b:.{k}f}" else f"{a:.{k}f} to {b:.{k}f}"
     out = ["# Checked against whole aircraft", "",
            "Written by `scripts/measure_aircraft.py` from `aircraft.json`. The airfoil tests are in [VALIDATION.md](VALIDATION.md).", "",
-           "Pitch stability is checked against twelve aircraft, and the rest against two or three. Only the Ultra Stick is the size Aeronaut is for. "
+           "Pitch stability is checked against thirteen aircraft, and the rest against two or three. Only the Ultra Stick and the half-scale Pioneer are the size Aeronaut is for. "
            "So these ranges have evidence behind them, but for small aircraft they are not proven.", ""]
     for key, (title, k) in NAMES.items():
         out += [f"## {title}", "", "| Aircraft | Measured | Solver alone | Aeronaut's best guess | Aeronaut's range |", "|---|---|---|---|---|"]
@@ -159,6 +160,10 @@ def report(aircraft, naca, sides):
             "spread sideways is always estimated, never asked for.", "",
             "An older small-drone study (Foster, Brigham Young University, 2004) could not predict spirals well either. Ours come out near zero, as published, "
             "but the range is wide.", "",
+            "**Why the weaving range is still wide.** We looked for more small drones, and found that the measurements themselves disagree. Two teams identified the same "
+            "type of drone in flight, the Skywalker X8, and got a yaw damping of -0.050 and -0.107, with weaving damping of 0.22 and 0.48. It is a flying wing without a tail, so it cannot "
+            "check our solver, but it shows that two flight tests can differ by a factor of two. The baseline model for the Ultra Stick 25e, built from wind tunnel tests of its sister drones, also had "
+            "2.4 times the yaw damping found in flight. So the range stays as it is.", "",
             "All three aircraft have high wings. Without that, the best guesses for the spiral were 0.8, -1.4 and -1.6.", "",
             "### Where the wing sits on the body", "",
             "| Test | Effective dihedral, measured | Formula |", "|---|---|---|",
@@ -169,13 +174,16 @@ def report(aircraft, naca, sides):
             "Ultra Sticks. So the range goes down to none of it. In flight, the Ultra Stick 25e rolled about three times harder with yaw than we say, "
             "which our range does not cover."]
     out += ["", "## Why the Ultra Stick is less stable than we say", "",
-            "We do not know yet. Two explanations were tested, and neither holds:", "",
+            "We do not know yet. Three explanations were looked at, and none holds up well:", "",
             "- **Small tails losing lift at low speed.** They do not: see the table of small surfaces above.",
             "- **The wing's lift acting further forward at low speed.** The solver puts it at 25% of chord. Five airfoils measured at the University of Illinois "
             "(Clark Y, SD7037, E387, SD7062 and CG Ultimate, Reynolds numbers 200,000 to 500,000) put it at 22.7 to 25.5% over the whole flying range, 24.4 on average. "
             "The thick symmetric one does drop to about 20 to 22% within a degree or two of zero lift. That fits the shape of NASA's curve, which is shallow there, "
             "but not how low it is overall.", "",
-            "Still untested: the mount under the body in the tunnel, the wide square body slowing the air at the tail, and the assumed balance point. So the low end of the "
+            "- **The mount under the body in the tunnel.** Probably not. The smaller Ultra Stick 25e was measured in flight, with no mount. Its published motions "
+            "(equation 25 and table 1 of the Dorobantu paper) give a static margin of about 15% of chord, our own conversion. That is in line with the 12.5 to 16 "
+            "measured on the 120, if both balance at the same place. The paper does not give its balance point, so this is a hint and not a check.", "",
+            "Still untested: the wide square body slowing the air at the tail, and the assumed balance point. So the low end of the "
             "pitch stability range stays where it was.", "",
             "## Tail angle for level flight", "",
             "On the Navion, with the tail set 5 degrees nose down, the measured nose-up push matches ours at the same lift to within what 2 degrees "
@@ -189,6 +197,11 @@ def report(aircraft, naca, sides):
             "[NASA](https://ntrs.nasa.gov/citations/20120014506), 2012. Figures 6 and 7.",
             "- Ultra Stick 120, the rest: NASA Langley tunnel tests of the University of Minnesota's FASER aircraft. Geometry and values as collected by the "
             "[da3Dalus](https://github.com/szymansk/da3dalus) project (Apache-2.0).",
+            "- Half-scale Pioneer: P. Koch, *Flight Testing of a Half-Scale Remotely Piloted Vehicle*, Naval Postgraduate School, 1992, "
+            "[AD-A248568](https://archive.org/details/DTIC_ADA248568), for the neutral point; and [*Initial flight test of half-scale unmanned air vehicle*]"
+            "(https://calhoun.nps.edu/server/api/core/bitstreams/10501964-bda0-427d-99c7-5566054c09f4/content), table 1, for the shape.",
+            "- Skywalker X8, twice: [Løw-Hansen and colleagues, 2025](https://elib.dlr.de/212985/1/s13272-025-00816-3.pdf), tables 8 and 10; "
+            "[*UAV icing*, The Aeronautical Journal, 2026](https://doi.org/10.1017/aer.2026.10234), the aircraft without ice.",
             "- Small plates: G. Ananda, P. Sukumar and M. Selig, [*Measured aerodynamic characteristics of wings at low Reynolds numbers*]"
             "(https://m-selig.web.engr.illinois.edu/pubs/AnandaSukumarSelig-2015-AeroSciTech-LowReWings.pdf), 2015. Read off figure 18.",
             "- Airfoil moments: M. Selig and colleagues, [UIUC Low-Speed Airfoil Tests, volume 3](https://m-selig.ae.illinois.edu/uiuc_lsat.html). The data files have their own "
@@ -203,8 +216,9 @@ def report(aircraft, naca, sides):
 
 NOTES = {
     "static_margin_pct": "The solver sees a wing and a tail, with no body and no propeller. Both make the nose less stable, and NACA Report 711 has a formula for each. "
-                         "Aeronaut takes them off, then allows 7.5 points less and 3.5 more. The low end is set by the Ultra Stick, the only small aircraft here, which is "
-                         "less stable than the formulas say, and by the Navion in a climb. The high end is set by the Cessna. If the body or propeller is not given, "
+                         "Aeronaut takes them off, then allows 7.5 points less and 3.5 more. The low end is set by the Ultra Stick, which is "
+                         "less stable than the formulas say, and by the Navion in a climb. The high end is set by the Cessna. A propeller behind the balance point "
+                         "raises the high end, because the Pioneer drone, which has one, is more stable in flight than the range allowed without it. If the body or propeller is not given, "
                          "the range is wider.",
     "yaw_stiffness_per_rad": "All three fins pull harder than the solver says, by 1.08 to 1.28 times. Small surfaces in wind tunnels do the same (next table), so the "
                              "best guess is now 1.15 times the solver, with a range of 0.88 to 1.3.",

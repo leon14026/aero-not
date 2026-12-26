@@ -216,7 +216,7 @@ def profile_cd(name, re, cl):
 def stability_losses(d, s, c, lift_slope):
     """Static margin lost to the body and the propeller, in % of chord: NACA Report 711, equation 1 with its propeller term.
     body and prop are None where the design does not give enough to work them out, and a wider range is used."""
-    out = {"body": None, "prop": None, "per_m": 0.0}
+    out = {"body": None, "prop": None, "help": 0.0, "per_m": 0.0}
     per_volume = 100 / (s * c * lift_slope)
     nose = None
     if d["length_m"] is not None:
@@ -230,17 +230,19 @@ def stability_losses(d, s, c, lift_slope):
         spot = nose
     if size is not None and spot is not None:
         pull = rules.PROP_FACTOR * (d["power.motors"] or 1) * (size * 0.0254) ** 2 * per_volume
-        # Behind the balance point it would help, but the report did not test that, so it is not counted.
+        # Behind the balance point it helps. The report did not test that and one drone in flight showed it (docs/WHOLE_AIRCRAFT.md),
+        # so it only raises the top of the range: the best guess and the low end give no credit for it.
+        out["help"] = max(pull * (spot - d["cg_x_m"]), 0.0)
         out["prop"], out["per_m"] = max(pull * (d["cg_x_m"] - spot), 0.0), pull if spot < d["cg_x_m"] else 0.0
     if out["body"] is None:
         least, best, most = rules.LOSS_UNKNOWN_PTS
         known = out["prop"] or 0.0
-        return out | {"least": least, "best": max(best, known), "most": max(most, known - rules.SM_LOW_PTS)}
+        return out | {"least": least - out["help"], "best": max(best, known), "most": max(most, known - rules.SM_LOW_PTS)}
     prop = (out["prop"],) * 3 if out["prop"] is not None else rules.PROP_UNKNOWN_PTS
     most = out["body"] + prop[2] - rules.SM_LOW_PTS
     if out["prop"] is None:  # not knowing it should not add up to more than anything measured
         most = min(most, max(rules.LOSS_UNKNOWN_PTS[2], out["body"] - rules.SM_LOW_PTS))
-    return out | {"least": max(out["body"] + prop[0] - rules.SM_HIGH_PTS, 0.0), "best": out["body"] + prop[1], "most": most}
+    return out | {"least": max(out["body"] + prop[0] - rules.SM_HIGH_PTS, 0.0) - out["help"], "best": out["body"] + prop[1], "most": most}
 
 
 def analyse(d):

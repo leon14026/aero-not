@@ -33,7 +33,7 @@ A design can set its own Pass limits in its `requirements` block. If it sets a h
 
 **Static margin** is how far the balance point sits ahead of the neutral point, the place where the aircraft stops correcting itself. The solver works it out from the wing and tail, and the referee then takes off what the body and the propeller cost, using the formulas of NACA Report 711. The range is 7.5 points down and 3.5 up from there. It covers the twelve aircraft we compared, nine of them measured in flight ([WHOLE_AIRCRAFT.md](WHOLE_AIRCRAFT.md)). So with everything filled in, a best guess of 12.5 to 26.5 passes for certain. Without the propeller or the body's size the range is wider, and the report says which one is missing.
 
-The propeller is taken to be at the nose unless you say where it is. A propeller behind the balance point may help, but the report did not test that, so no credit is given for it.
+The propeller is taken to be at the nose unless you say where it is. A propeller behind the balance point helps. The report did not test that, but a 2.5 m drone with one, the half-scale Pioneer, was more stable in flight than our range allowed. So it raises the top of the range, using the same formula, and the best guess and the low end give no credit for it. That is one aircraft, so it is weak evidence.
 
 ## What the literature says
 
