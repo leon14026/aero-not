@@ -151,6 +151,12 @@ Short sprints. Each one ends with something usable.
 - [x] The page test flies a take-off with two thumbs at once
 - [ ] Owner: try it on a real phone, since all of this was tested in a desktop browser acting as one
 
+## Gauges in the game
+
+- [x] Steadiness gauge: a dot for where the air meets the wing, with the last two seconds behind it. It reads the motion of the game and decides no label
+- [x] Wind reader: where the wind comes from, seen from the nose, and how fast. A windsock stands by the runway
+- [x] Both fit a phone, upright and sideways, clear of the thumbs
+
 ## Next: make the ranges narrower again, with evidence
 
 - [ ] Why the Ultra Stick 120 is less stable than the formulas say: tunnel mount, slowed air behind the body, or the assumed balance point

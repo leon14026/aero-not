@@ -947,6 +947,26 @@ console.log(JSON.stringify([go(0, 99, 101), go(5.9, 99, 101), go(6.1, 99, 101), 
     assert game(TRAINER, script) == [1, 1, -1, 0, 0]
 
 
+def test_the_steadiness_gauge_settles_on_a_good_design_and_not_on_a_bad_one():
+    script = """const s = f.launch(m, 300), dots = [], words = []; // half a second of gust from the left and below
+for (let i = 0; i < 480 && s.state === "flying"; i++) { f.fly(m, s, { ...hold, roll: f.levelWings(m, s, 0) }, i < 30 ? [0, 4, -2] : still, 1 / 60); dots.push(f.airflow(m, s)); words.push(f.steadiness(dots.slice(-120), s.stalled)); }
+const top = (m.CL_max - m.CL_0) / m.CL_alpha; console.log(JSON.stringify({ words, stall: f.airflow(m, { alpha: top, slip: 0 }).up, cruise: f.airflow(m, { alpha: m.alpha, slip: 0 }).up }));"""
+    good = game(TRAINER, script)
+    assert good["stall"] == pytest.approx(1) and good["cruise"] == 0
+    assert "Swinging" in good["words"] and good["words"][-1] == "Steady"
+    for name in ("tail_heavy", "tiny_fin"):
+        assert "Steady" not in game(example(name), script)["words"][-60:], name
+
+
+def test_the_wind_reader_knows_where_the_wind_comes_from():
+    """By hand: flying east, a wind blowing north comes from the right, and one blowing east from behind."""
+    script = """const look = (yaw, wind) => f.windSeen({ q: f.fromAngles(0.3, 0.1, yaw) }, wind), east = Math.PI / 2;
+console.log(JSON.stringify([look(0, [-3, 0, 0]), look(east, [3, 0, 0]), look(east, [0, 3, 0]), look(east, [0, -3, 0]), look(0, [0, 3, 0]), look(0, [0, 0.1, 2])]));"""
+    seen = game(TRAINER, script)
+    assert [w["from"] for w in seen] == ["Headwind", "From right", "Tailwind", "Headwind", "From left", "Calm"]
+    assert seen[0]["speed"] == pytest.approx(3)
+
+
 EXAMPLE_LABELS = {"trainer": PASS, "parts_list": PASS, "two_kilo_drone": DYNAMIC, "nose_heavy": SLUGGISH, "small_fin": DYNAMIC, "heavy_ends": DYNAMIC,
                   "tail_heavy": CATASTROPHIC, "tiny_fin": CATASTROPHIC, "big_fin": DYNAMIC}
 
