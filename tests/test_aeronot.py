@@ -1234,3 +1234,23 @@ def test_the_game_flies_with_the_motor():
     model = json.loads(api.handle("fly", json.dumps(powered())))["model"]
     assert "thrust at different speeds" not in model["guesses"] and model["thrust_curve"][0][1] > model["thrust"]
     assert game(powered(), HANDS_OFF)["worst"] < 0.35
+
+
+import build_site  # noqa: E402
+
+
+def test_the_site_links_each_package_to_its_own_licence():
+    """CasADi's package lists other people's licences first, and once the page's LGPL link opened one of those."""
+    own, others = build_site.licence_paths([
+        "casadi/__init__.py", "casadi/include/licenses/FMI-Standard-2.0.2/LICENSE.txt", "numpy/dragon4_LICENSE.txt",
+        "scipy/COPYING_QHULL.txt", "numpy/license.py", "casadi-3.7.2.dist-info/licenses/LICENSE.txt"])
+    assert own == "casadi-3.7.2.dist-info/licenses/LICENSE.txt"
+    assert others == ["casadi/include/licenses/FMI-Standard-2.0.2/LICENSE.txt", "numpy/dragon4_LICENSE.txt", "scipy/COPYING_QHULL.txt"]
+    assert build_site.licence_paths(["thing/licences/part/LICENSE"])[0] is None  # a part's licence is not the package's
+
+
+def test_the_licence_texts_match_the_pyodide_version():
+    texts, page = ROOT / "web" / "licences", (ROOT / "web" / "licences.html").read_text()
+    linked = {name.replace("%PYODIDE%", build_site.PYODIDE) for name in re.findall(r'href="licences/([^"]+)"', page)}
+    from_build = {"Aeronaut.txt", "casadi-LICENSE.txt"}
+    assert {re.sub(r"Python-[\d.]+\.txt", "Python-%PYTHON%.txt", p.name) for p in texts.iterdir()} == linked - from_build

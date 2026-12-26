@@ -151,6 +151,11 @@ Short sprints. Each one ends with something usable.
 - [x] The page test flies a take-off with two thumbs at once
 - [ ] Owner: try it on a real phone, since all of this was tested in a desktop browser acting as one
 
+## Licence texts on the site
+
+- [x] A Licences page with the text for everything the site serves: Pyodide, Python, CasADi (LGPL), the Python packages and the typeface
+- [x] The build stops if a package has no licence text, or if one is not on the page
+
 ## Next: make the ranges narrower again, with evidence
 
 - [ ] Why the Ultra Stick 120 is less stable than the formulas say: tunnel mount, slowed air behind the body, or the assumed balance point
