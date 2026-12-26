@@ -135,13 +135,20 @@ Short sprints. Each one ends with something usable.
 - [x] Where the wing sits is one unknown with two effects, so they now change together. On 275 random designs with every check on, Pass goes from 36 without the two new checks to 26 with them. Before this correction it fell to 5
 - [ ] Yaw damping of small drones, which is two to three times the solver's
 
-## Sprint 22: where the wing sits (0.18, this version)
+## Sprint 22: where the wing sits (0.18, done)
 
 - [x] `wing.position`: high, middle or low. Read from 3D models too
 - [x] Its effect now grows with the size of the body, where it was one number taken from a Cessna
 - [x] Checked against NACA wind tunnel models. The spiral best guess for the Cessna and both Ultra Sticks is now close to the published values
 - [x] On 275 random designs with every check on, 13 pass if the position is not given (26 before this sprint), 25 with a high wing, 15 middle and 7 low. The best guess is better, but the range is not narrower: covering how roll follows yaw on the Cessna made it wider
 - [ ] The flying game does not use it yet
+
+## Sprint 23: small drones (0.19, this version)
+
+- [x] A second small drone for pitch stability: the half-scale Pioneer, 2.5 m, measured in flight. Thirteen aircraft now, two of them small
+- [x] A propeller behind the balance point now raises the top of the pitch stability range. The Pioneer did not fit without it
+- [x] Yaw damping: looked for a better number and did not find one. Two flight tests of the same type of drone differ by a factor of two, so the range stays
+- [ ] A third small drone with a tail and full dimensions. Candidates we could not read: 1/3-scale Yak-54 (University of Kansas), SIG Rascal 110 (Air Force Institute of Technology), full-size Pioneer (tail position missing)
 
 ## The game on a phone
 
@@ -159,7 +166,7 @@ Short sprints. Each one ends with something usable.
 
 ## Next: make the ranges narrower again, with evidence
 
-- [ ] Why the Ultra Stick 120 is less stable than the formulas say: tunnel mount, slowed air behind the body, or the assumed balance point
+- [ ] Why the Ultra Stick 120 is less stable than the formulas say: slowed air behind the body, or the assumed balance point
 - [ ] More measured aircraft, above all small ones with slim bodies
 - [ ] Trim (one aircraft so far) and induced drag
 - [ ] Rough or home-built wing surfaces
