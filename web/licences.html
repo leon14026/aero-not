@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aeronaut licences</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  body { height: auto; overflow: auto; }
+  main.licences { display: block; max-width: 80ch; margin: 0 auto; padding: 28px 24px 60px; }
+  .licences h1 { font-size: 30px; }
+  .licences h2 { margin: 28px 0 6px; }
+  .licences p, .licences ul { margin: 8px 0; }
+  .licences li { margin: 6px 0; }
+</style>
+</head>
+<body>
+<main class="licences">
+<h1>Licences</h1>
+<p>Aeronaut's own code is free to use, change and share under the <a href="licences/Aeronaut.txt">MIT licence</a>. Copyright (c) 2026 Tahseen Shaan Leon. The <a href="https://github.com/leon14026/aero-not">source is on GitHub</a>.</p>
+<p>This site also serves the software below, which keeps its own licences. <a href="./">Back to Aeronaut</a></p>
+
+<h2>CasADi</h2>
+<p>Aeronaut uses CasADi, and CasADi is covered by the GNU Lesser General Public License, version 3 or later: <a href="licences/casadi-LICENSE.txt">LGPL</a>, which builds on the <a href="licences/GPL-3.0.txt">GPL</a>. It is served as published by Pyodide, with no changes.</p>
+<p>Its source is <a href="https://github.com/casadi/casadi/tree/%CASADI%">CasADi %CASADI%</a>, built with <a href="https://github.com/pyodide/pyodide-recipes/tree/%RECIPES%/packages/casadi">Pyodide's recipe</a>. You may run Aeronaut with your own version of CasADi: build this site from its source, and put your file in place of <code>%CASADI_FILE%</code> in the <code>pyodide</code> folder.</p>
+
+<h2>Python in the browser</h2>
+<ul>
+<li>Pyodide: <a href="licences/Pyodide-MPL-2.0.txt">Mozilla Public License 2.0</a>. <a href="https://github.com/pyodide/pyodide/tree/%PYODIDE%">Source</a>.</li>
+<li>Python %PYTHON%: <a href="licences/Python-%PYTHON%.txt">Python Software Foundation licence</a>, with the notices for other code inside Python.</li>
+<li><a href="licences/Pyodide-%PYODIDE%-libraries.txt">Libraries compiled into Pyodide and SciPy</a>: Emscripten, musl, LLVM, bzip2, liblzma, Zstandard, SQLite, OpenBLAS, LAPACK, libf2c and Boost.</li>
+</ul>
+
+<h2>Python packages</h2>
+<ul>
+%PACKAGES%
+</ul>
+<p>Most of the airfoil shapes that come with AeroSandbox are from the <a href="https://m-selig.ae.illinois.edu/ads.html">UIUC Airfoil Data Site</a> at the University of Illinois.</p>
+
+<h2>Typeface</h2>
+<p>Barlow, by the Barlow Project Authors: <a href="fonts/LICENSE.txt">SIL Open Font License 1.1</a>.</p>
+</main>
+</body>
+</html>
