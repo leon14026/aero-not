@@ -47,7 +47,8 @@ Short sprints. Each one ends with something usable.
 - [x] STEP export: the aircraft for CAD, and the air around half of it for flow simulation
 - [x] Guide, blank results sheet and comparison script
 - [x] Instructions for handing a design to a 3D modelling tool and bringing weights back
-- [ ] Owner: check the Ansys licence, run the four cases, correct the guide
+- [x] All four cases run in Fluent, and the guide corrected from them: faces, layer count, sizes by zone, swapping the mesh, saving the data
+- [ ] Owner: check what the Ansys licence allows before any result is used here
 - [ ] CI does not run the CAD tests, because the CAD package is large
 
 ## Sprint 8: from a 3D model to a label
