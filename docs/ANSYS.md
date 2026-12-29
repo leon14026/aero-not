@@ -2,7 +2,7 @@
 
 A second opinion on Aeronaut's numbers, for the wing and tail of one design. You run four cases; a script does the comparing.
 
-**Partly tested.** The coarse case was run in Discovery and Fluent 2026 R1, and this page was corrected from it. The fine mesh has not been run, so its sizes are starting points. Please correct this page when something differs.
+**Tested.** All four cases were run in Discovery and Fluent 2026 R1, and this page was corrected from them. Please correct it again when something differs.
 
 ## Before you start
 
@@ -48,6 +48,8 @@ Import the Discovery file in millimetres. Under Describe Geometry, choose fluid 
 | Face size on `wall-wing` and `wall-tail` | 12 mm | 8 mm |
 | Face size on the extra wall | 3 mm | 1.5 mm |
 | Smallest / largest size | 1.5 / 1000 mm | 1 / 700 mm |
+| Curvature normal angle | 18 deg | 12 deg |
+| Largest poly-hexcore cell | 768 mm | 512 mm |
 | Boundary layers (uniform) | 18 | 18 |
 | First layer height | 0.02 mm | 0.02 mm |
 | Layer growth | 1.3 | 1.3 |
@@ -56,7 +58,11 @@ Set the extra wall's size by **zone**. The label with the same name is the whole
 
 The 18 layers are about 7 mm thick together, close to the estimated thickness of the slow air near the back of the wing. Ten would be under 1 mm.
 
-Fill the rest with poly-hexcore, largest cell 768 mm. The coarse mesh came to 853,004 cells and 2.16 million nodes. The free student version stops at 1 million of either, so it needs a university licence or much larger faces.
+Fill the rest with poly-hexcore. The coarse mesh came to 853,004 cells and 2.16 million nodes, the fine one to 1,655,233 cells and 3.9 million nodes. The free student version stops at 1 million of either, so both need a university licence or much larger faces.
+
+For the fine mesh, check the console says the smallest size was adjusted to 1. If it stays at 1.5, the front edge of the wing is hardly refined and the mesh check means little.
+
+Start Fluent with 4 solver processes. Meshing worked with 8, but switching to the solver gave a licence error, so save the mesh before switching.
 
 ## 4. Solve
 
@@ -82,6 +88,11 @@ Add three reports over `wall-wing`, `wall-tail` and the extra wall together, in 
 In the residual settings, untick every Check Convergence box, or Fluent may stop early. Run until all three reports stay flat for 200 iterations. Then check two things: y+ on the wing should be about 1 or lower, and the air going in and out should match to well under 1%.
 
 Save the case **and data** when it finishes. A case saved before the run holds no results.
+
+You only set this up once:
+
+- **Fine mesh:** save it, switch to the solver and save that as a case too. Then read the coarse case and use Domain > Replace Mesh. Pick the case file, which is already in metres. Check that all three reports still have their three walls, then initialize.
+- **Next angle:** change both inlets, the lift direction and the drag direction. The moment stays the same. Don't initialize: carrying on from the last answer needs only about 200 more iterations.
 
 ## 5. Four runs
 
