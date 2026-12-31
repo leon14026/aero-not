@@ -229,6 +229,9 @@ def parse(raw):
             out["pitch_inertia_kg_m2"], out["inertia_from_parts"] = inertia, True
         if any(p["guess"] for p in parts) and "parts" not in assumed:
             assumed = [*assumed, "parts"]
+        elif "parts" in assumed and not any(p["guess"] for p in parts):  # the list as a whole is a guess
+            for p in parts:
+                p["guess"] = True
         end, start = max(out["tail.x_m"] + out["tail.chord_m"], (out["fin.x_m"] or 0) + (out["fin.chord_m"] or 0)), None
         if out["length_m"]:
             start = end - out["length_m"]

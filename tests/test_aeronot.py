@@ -1100,6 +1100,97 @@ def test_parts_mistakes_are_explained():
     assert spec.parse(TRAINER | {"parts": []})["mass_kg"] == TRAINER["mass_kg"]
 
 
+# --- Guessed weights ---
+
+def guessing(*names):
+    raw = example("parts_list")
+    for p in raw["parts"]:
+        if p["name"] in names or not names:
+            p["guess"] = True
+    return raw
+
+
+def test_guessed_weights_cover_an_aircraft_that_was_weighed_after_it_was_estimated():
+    """E. Senelt's 56 kg drone (METU, 2010, table 3): kg estimated, kg weighed."""
+    drone = {"Fuselage": (16.57, 14.14), "Left wing": (11.20, 10.86), "Right wing": (11.20, 10.97), "Engine": (11.40, 9.31),
+             "Tail": (3.16, 2.93), "Tail boom": (1.20, 2.03), "Landing gear": (4.97, 5.96)}
+    low, high = rules.GUESSED_PART
+    missed = [name for name, (said, real) in drone.items() if not low <= real / said <= high]
+    assert missed == ["Tail boom"]  # docs/LABELS.md says so
+    parts = [{"name": k, "mass_kg": said, "x_m": 0.0, "length_m": 0.0, "guess": True} for k, (said, _) in drone.items()]
+    kg = sum(p["mass_kg"] for p in parts)
+    totals = [c["mass_kg"] for c in balance.guesses({"parts": parts, "mass_kg": kg, "cg_x_m": 0.0, "assumed": []}, 0.5)]
+    assert min(totals) < sum(real for _, real in drone.values()) < max(totals)
+    assert max(totals) / kg - 1 < 0.5 * (high - 1)  # separate errors partly cancel, as they did for the drone
+    for real, said in ((2.75, 2.5), (2.3, 2.5), (4.05, 4.08), (7.2, 6.9), (56.20, 59.70)):  # whole small aircraft
+        assert rules.GUESSED_MASS[0] < real / said < rules.GUESSED_MASS[1]
+
+
+def test_guesses_combine_like_a_hand_calculation():
+    raw = listed(("Front", 1.0, -0.2), ("Middle", 0.5, 0.1), ("Back", 0.2, 0.7))
+    raw["parts"][0]["guess"] = raw["parts"][2]["guess"] = True
+    d = spec.parse(raw)
+    cases = balance.guesses(d, 0.25)
+    assert max(c["mass_kg"] for c in cases) == pytest.approx(1.7 + math.hypot(0.4 * 1.0, 0.4 * 0.2))
+    assert min(c["mass_kg"] for c in cases) == pytest.approx(1.7 - math.hypot(0.25 * 1.0, 0.25 * 0.2))
+    # Balance furthest forward: front heavier, back lighter, shared out so that the two together are as likely as one alone.
+    cg = (-0.2 + 0.05 + 0.14) / 1.7
+    a, b = 0.4 * 1.0 * (cg + 0.2), 0.25 * 0.2 * (0.7 - cg)
+    front, back = 1.0 + 0.4 * a / math.hypot(a, b), 0.2 - 0.05 * b / math.hypot(a, b)
+    assert min(c["cg_x_m"] for c in cases) == pytest.approx((-0.2 * front + 0.05 + 0.7 * back) / (front + 0.5 + back))
+
+
+def test_guessed_weights_widen_the_ranges_and_never_narrow_them():
+    sure = referee.check(spec.parse(example("parts_list")))
+    for names in (["Receiver"], ["Battery"], []):
+        r = referee.check(spec.parse(guessing(*names)))
+        for a, b in zip(sure["checks"], r["checks"]):
+            assert b["low"] <= a["low"] and b["high"] >= a["high"] and a["best"] == b["best"], (names, a["key"])
+        assert r["guess"]["if_exact"] == sure["words"] == "Pass"
+        assert r["balance"]["side"] == ("inside" if names == ["Receiver"] else None)
+    assert sure["guess"] is None and r["words"] == "Can't say"  # every weight guessed: too little is known
+    assert "Weigh this one first, because it moves the balance most: Battery." in r["guess"]["text"]
+
+
+def test_the_range_reaches_the_same_design_with_a_heavier_part():
+    """The point of it: if the battery really is 40% heavier, the label for the guess already covered that."""
+    r = referee.check(spec.parse(guessing("Battery")))
+    for factor in rules.GUESSED_PART:
+        real = example("parts_list")
+        next(p for p in real["parts"] if p["name"] == "Battery")["mass_kg"] *= factor
+        for a, b in zip(referee.check(spec.parse(real))["checks"], r["checks"]):
+            assert b["low"] <= a["low"] + 1e-3 * abs(a["low"]) and b["high"] >= a["high"] - 1e-3 * abs(a["high"]), (factor, a["key"])
+
+
+def test_a_guessed_total_or_balance_point_counts_too():
+    sure, mass, place = (referee.check(design(assumed=a)) for a in ([], ["mass_kg"], ["cg_x_m"]))
+    width = lambda r, key: next(c["high"] - c["low"] for c in r["checks"] if c["key"] == key)
+    assert width(mass, "speed_ratio") > 1.3 * width(sure, "speed_ratio") and width(mass, "stability") == pytest.approx(width(sure, "stability"))
+    assert width(place, "stability") == pytest.approx(width(sure, "stability") + 10, abs=0.1)  # 5% of the chord each way
+    assert referee.check(design(assumed=["wing.airfoil"]))["guess"] is None
+    text = report.render(place)
+    assert place["guess"]["text"] in text and "The label is only as good" not in text
+
+
+def test_a_whole_list_can_be_marked_as_guessed():
+    d = spec.parse(example("parts_list") | {"assumed": ["parts"]})
+    assert all(p["guess"] for p in d["parts"])
+    assert referee.check(d)["checks"] == referee.check(spec.parse(guessing()))["checks"]
+
+
+def test_a_stress_test_keeps_its_change_when_weights_are_guessed():
+    d = spec.parse(guessing("Battery"))
+    rows = dict(referee.stress(d))
+    at = lambda title: rows[title]["guess"]["mass_kg"]
+    assert at("20% heavier") == pytest.approx([1.2 * x for x in at("As designed")], rel=1e-3)
+
+
+def test_analyze_says_when_the_weight_is_a_guess():
+    d = spec.parse(guessing("Battery"))
+    a = analysis.study(d, physics.analyse(d))
+    assert a["weight_guessed"] and "the ranges here do not allow for that" in analysis.render(a)
+
+
 # --- Analyze ---
 
 def studied(**change):

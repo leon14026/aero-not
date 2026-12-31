@@ -117,6 +117,25 @@ With a parts list, mass and balance point are plain sums, and pitch inertia trea
 
 The balance points where the stability check "passes for certain" are those where its whole likely range is inside Pass. This section decides no label.
 
+## Guessed weights
+
+Mark a part's weight as a guess and every range gets wider, so the label can change. The referee checks the design again with the guessed weights off, and each range covers all the cases:
+
+| What is guessed | How far off it may be | Where that comes from |
+|---|---|---|
+| A part's weight | 25% lighter to 40% heavier | Measured, but thinly. See below |
+| The total mass | 15% lighter to 20% heavier | Measured on four small aircraft, then rounded outwards (OURS) |
+| The balance point | 5% of the mean chord, either way | OURS, the same as in the stress test |
+
+- **Parts.** One student-built 56 kg drone was weighed part by part after its weights had been estimated. The fuselage, both wings, the engine, the tail and the landing gear came out at 0.82 to 1.20 times their estimates. The tail boom came out at 1.69, which our range would miss. Of 46 spacecraft instruments, half ended between 0.99 and 1.27 times their estimate at the design review, and the average was 1.14. Weights tend to grow, so the range reaches further up than down.
+- **Totals.** That drone's empty weight came out at 0.94 of its estimate. A student competition aircraft came out at 1.10, and its second version at 0.92. A third team's take-off weights were within 4%. A fourth team's [first estimate](https://dbf.engineering.cornell.edu/reports/report_21-22.pdf) of the take-off weight was within 3%, but its empty weight grew from 2.75 to 3.77 kg (1.37). So an early guess of the empty weight can be much further off than this range.
+- **Guesses partly cancel.** Errors in separate guesses have nothing to do with each other, so they are combined as the root of the sum of their squares. The drone shows it: single parts were off by 2 to 69%, the total by 6%.
+- **Which cases.** The heaviest and lightest total, and the balance point furthest forward and furthest back. Each is a real set of weights, so a heavier battery in the nose also moves the balance forward.
+- **On top of the other ranges.** The error in a guess is added to the model's own error in full (OURS, on the careful side).
+- **Not covered:** a part whose place is a guess, any other guessed field, and the Analyze page, whose ranges take the weight as exact.
+
+These estimates were made by people with a method. A guess from memory may be worse, so weigh the heavy parts and the ones far from the balance point first.
+
 ## Analyze
 
 It decides no label. Drag uses the same parts and ranges as the thrust check. The stall map uses the critical section method: the stall starts where a strip's lift first reaches what its airfoil can hold at that strip's own Reynolds number. Its lift spread is within 5% of Prandtl's lifting line out to 80% of the half span. Nearer the tip it gives less lift than that theory, so read the outer wing's margin as a rough figure. It leaves out the body, the propeller's wash and sweep's sideways flow. "Too close to the stall" means under 1.3 times the stall speed, the referee's own line.
@@ -127,7 +146,7 @@ It decides no label. The solver gives the lift, stability and damping, and the p
 
 ## What is our own judgement
 
-The 80% line for straightening. The upper static margin line of 30, the 3 m/s gust, the 8 and 15 degree tail limits, the 1.5 thrust ratio, the exact nose-speed lines, and the label names. Small aircraft have no agreed standard, and early flight tests suggest that full-size limits do not carry over directly to them.
+The 80% line for straightening. The upper static margin line of 30, the 3 m/s gust, the 8 and 15 degree tail limits, the 1.5 thrust ratio, the exact nose-speed lines, and the label names. How far a guessed total or balance point may be off. Small aircraft have no agreed standard, and early flight tests suggest that full-size limits do not carry over directly to them.
 
 ## Sources
 
@@ -144,3 +163,4 @@ The 80% line for straightening. The upper static margin line of 30, the 3 m/s gu
 - MIL-F-8785C: weaving and spiral lines ([text of the standard](http://www2.coe.pku.edu.cn/tpic/2011971042474.pdf)), and [NASA/CR-2020-220564](https://ntrs.nasa.gov/citations/20200002019), appendix E, on using them for small drones
 - NASA TN D-5857, the Navion in a full-scale tunnel, and the Ultra Stick 120: see [WHOLE_AIRCRAFT.md](WHOLE_AIRCRAFT.md)
 - A. Dorobantu and colleagues, *System Identification for Small, Low-Cost, Fixed-Wing Unmanned Aircraft*, University of Minnesota: Ultra Stick 25e flight data
+- Guessed weights: E. Şenelt, *Design and Manufacturing of a Tactical Unmanned Air Vehicle*, [METU, 2010](https://etd.lib.metu.edu.tr/upload/12612661/index.pdf), table 3. ATA-12 team, [Design/Build/Fly report](https://web.itu.edu.tr/yakute/ATA-12%20Final%20Design%20Report.pdf), Istanbul Technical University, section 8.2.1. Technion team, table 26 in the [2011 Design/Build/Fly winning reports](https://aiaa.org/wp-content/uploads/2024/12/2011-dbf-top-reports069ecc4e846a47169dff81b751eeec40.pdf). Elliott, [*Probabilistic Mass Growth Uncertainties*](https://www.iceaaonline.com/wp-content/uploads/2017/09/R1-3_Presentation_ProbabilisticMassGrowthUncertainties_Elliott.pdf), on NASA instruments

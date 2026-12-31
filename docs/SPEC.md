@@ -29,7 +29,7 @@ Positions are measured backwards from the front edge of the wing root.
 | `mass_kg` | Its weight in kg. Required |
 | `x_m` | Its middle, behind the front edge of the wing root. Negative is ahead of it. Required |
 | `length_m` | How far it stretches from nose to tail. Matters most for the body. Default 0 |
-| `guess` | `true` if the weight or place is a guess |
+| `guess` | `true` if the weight is a guess. The ranges then allow for it being 25% lighter to 40% heavier. The place is taken as given |
 
 ## Optional, with a default
 
@@ -66,7 +66,7 @@ Positions are measured backwards from the front edge of the wing root.
 | `requirements.static_margin_max_pct` | Replaces the standard limit of 30. |
 | `requirements.gust_ms` | Replaces the standard limit of 3. |
 | `requirements.thrust_ratio_min` | Replaces the standard limit of 1.5. |
-| `assumed` | List of field names that were guessed. Shown in the report. |
+| `assumed` | List of field names that were guessed. Shown in the report. A guessed `mass_kg` or `cg_x_m` also widens the ranges, and `parts` marks the whole list as guessed. The other fields do not widen anything. |
 | `name`, `notes` | Text. |
 
 ## Motor, propeller and battery

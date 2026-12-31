@@ -136,7 +136,7 @@ def study(d, n):
     keep = np.arange(0, SPEEDS, every)
     row = lambda x: np.asarray(x)[keep].tolist()
     return {
-        "name": d["name"], "cruise_speed": cruise, "stall_speed": stalls, "drag_known": d["extra_drag_area_m2"] is not None,
+        "name": d["name"], "weight_guessed": bool({"parts", "mass_kg"} & set(d["assumed"])), "cruise_speed": cruise, "stall_speed": stalls, "drag_known": d["extra_drag_area_m2"] is not None,
         "speed": row(v), "lift": row(cl), "angle": row(balanced(d, cl)[0]),
         "drag": [row(x) for x in drag], "parts": {"lift": row(induced), "friction": row(friction), "body": row(body)},
         "power": [row(x) for x in air],
@@ -238,5 +238,7 @@ def render(a):
         out.append(f"- Standing still at full throttle: {f(s['thrust'])} N ({f(s['per_weight'])} times its weight), {f(s['amps'])} A"
                    + (f". That is over the motor's limit of {f(s['limit'])} A: use a smaller propeller or fewer cells" if s["too_much"] else ""))
         out.append("- Still air, landing with 20% of the charge left. The camera, radio and servos are not counted.")
+    if a["weight_guessed"]:
+        out += ["", "The weight is partly a guess, and the ranges here do not allow for that."]
     out += ["", "This decides no label. Run `check` for that."]
     return "\n".join(out)

@@ -91,7 +91,7 @@ Short sprints. Each one ends with something usable.
 
 - [x] Parts list instead of a typed-in mass and balance point, on the page, in design files and from 3D models
 - [x] Where the balance point may sit, how much each part matters, and how far to move one to fix it
-- [ ] Guessed weights should widen the ranges, not only be listed
+- [x] Guessed weights widen the ranges, not only get listed (sprint 24)
 
 ## Sprint 16: analyze (0.12, done)
 
@@ -144,12 +144,21 @@ Short sprints. Each one ends with something usable.
 - [x] On 275 random designs with every check on, 13 pass if the position is not given (26 before this sprint), 25 with a high wing, 15 middle and 7 low. The best guess is better, but the range is not narrower: covering how roll follows yaw on the Cessna made it wider
 - [ ] The flying game does not use it yet
 
-## Sprint 23: small drones (0.19, this version)
+## Sprint 23: small drones (0.19, done)
 
 - [x] A second small drone for pitch stability: the half-scale Pioneer, 2.5 m, measured in flight. Thirteen aircraft now, two of them small
 - [x] A propeller behind the balance point now raises the top of the pitch stability range. The Pioneer did not fit without it
 - [x] Yaw damping: looked for a better number and did not find one. Two flight tests of the same type of drone differ by a factor of two, so the range stays
 - [ ] A third small drone with a tail and full dimensions. Candidates we could not read: 1/3-scale Yak-54 (University of Kansas), SIG Rascal 110 (Air Force Institute of Technology), full-size Pioneer (tail position missing)
+
+## Sprint 24: guessed weights (0.20, this version)
+
+- [x] A guessed part weight, total mass or balance point widens every range, using what estimates were found to be off by
+- [x] The report says what the guesses do to the total and the balance point, what the label would be if they were right, and which part to weigh first
+- [ ] More aircraft weighed part by part against their estimates. So far there is one
+- [ ] A guessed place, and other guessed sizes, should widen the ranges too
+- [ ] The Analyze page's ranges take a guessed weight as exact, and say so
+- [ ] With guesses a check runs up to five times the solver, so the page takes about twice as long. Moving the balance point could reuse the solver's answers
 
 ## The game on a phone
 
@@ -157,7 +166,7 @@ Short sprints. Each one ends with something usable.
 - [x] A stick that jumps to the right thumb, a wide throttle, pause and start again
 - [x] A slow phone gets a less sharp picture instead of a slower one
 - [x] The page test flies a take-off with two thumbs at once
-- [ ] Owner: try it on a real phone, since all of this was tested in a desktop browser acting as one
+- [x] Owner tried it on a real phone: it feels good
 
 ## Gauges in the game
 

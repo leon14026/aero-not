@@ -1,6 +1,8 @@
 """Plain-text (markdown) reports."""
 import math
 
+from . import balance
+
 
 def _n(x, digits=3):
     return "n/a" if x is None else f"{x:.{digits}g}" if abs(x) < 1000 else f"{x:,.0f}"
@@ -47,6 +49,8 @@ def render(r):
         out.append(f"| {c['title']}{' (' + c['unit'] + ')' if c['unit'] else ''} | {_n(c['best'])} | {_n(c['low'])} to {_n(c['high'])} "
                    f"| {_limit(c)} | {c['words']} |")
     out += [f"\nNote: {c['note']}" for c in r["checks"] if c["note"]]
+    if r["guess"]:
+        out.append(f"\n{r['guess']['text']}")
     drag = "" if r["drag_known"] else " (wing and tail only, no fuselage)"
     out += ["", "## Key numbers", "",
             f"- Stall speed: {_n(n['stall_speed_ms'])} m/s",
@@ -62,7 +66,9 @@ def render(r):
         out[-1:] = [f"- After a bump, the nose settles in about {_n(r['motion']['settle_s'], 2)} s", ""]
     out += _balance(r["balance"])
     if r["assumed"]:
-        out += [f"**Guessed inputs:** {', '.join(r['assumed'])}. The label is only as good as these.", ""]
+        rest = [k for k in r["assumed"] if not (r["guess"] and k in balance.ALLOWED_FOR)]
+        end = "" if not rest else " The label is only as good as these." if len(rest) == len(r["assumed"]) else " The ranges allow only for the weights and the balance point. The label is only as good as the rest."
+        out += [f"**Guessed inputs:** {', '.join(r['assumed'])}.{end}", ""]
     if r["defaults"]:
         out += [f"Defaults used: {', '.join(r['defaults'])}.", ""]
     out += ["Not checked: " + "; ".join(r["not_checked"]) + ".", "",
