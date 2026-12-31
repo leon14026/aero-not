@@ -108,9 +108,11 @@ function show(answer) {
 
   const [s, c] = a.airfoils;
   $("foilTitle").textContent = `Airfoil: ${a.airfoil}`;
-  $("foilText").textContent = `At this size and speed, its maximum lift coefficient near the stall is about ${num(s.top[1])}, likely ${two([s.top[0], s.top[2]])}, reached at ${num(s.top_angle)}°. ` + (a.tunnel
-    ? `Wind tunnel tests of this airfoil found ${a.tunnel.lift_pct === null ? "" : `${Math.abs(a.tunnel.lift_pct)}% ${a.tunnel.lift_pct < 0 ? "less" : "more"} maximum lift and `}${Math.abs(a.tunnel.drag_pct)}% ${a.tunnel.drag_pct < 0 ? "less" : "more"} friction drag than this model.`
-    : "This airfoil is not one of the nine we compared with wind tunnel tests, so the range comes from the others.");
+  const against = (v, what) => (v === null ? [] : [v ? `${Math.abs(v)}% ${v < 0 ? "less" : "more"} ${what}` : `the same ${what}`]);
+  const found = a.tunnel ? [...against(a.tunnel.lift_pct, "maximum lift"), ...against(a.tunnel.drag_pct, "friction drag")].join(" and ") : "";
+  $("foilText").textContent = `At this size and speed, its maximum lift coefficient near the stall is about ${num(s.top[1])}, likely ${two([s.top[0], s.top[2]])}, reached at ${num(s.top_angle)}°. ` + (found
+    ? `Wind tunnel tests of this airfoil found ${found} than the model behind these curves${a.tunnel.lift_pct === null ? "" : ", and the numbers above allow for that"}.`
+    : "We have not compared this airfoil with wind tunnel tests at this speed, so the range comes from the ones we have.");
   const styles = [[s, { color: ORANGE, dash: "8 5" }], [c, { color: BLUE }]], names = key([`${s.title}, Reynolds number ${Math.round(s.reynolds / 1000)},000`, ORANGE, "dashed"], [`${c.title}, ${Math.round(c.reynolds / 1000)},000`, BLUE]);
   $("foil").replaceChildren(
     box("Lift against angle", "Lift coefficient, against angle of attack in degrees. Curves stop at the stall", chart({ label: "Airfoil lift against angle.", unit: "°", lines: styles.map(([f, l]) => ({ x: f.angle, y: f.lift, ...l })) }), names),

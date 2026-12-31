@@ -95,6 +95,31 @@ def panel_loads(vlm):
     return {name: (tuple(map(tuple, h.tolist())), tuple(w[:, 0].tolist())) for name, h, w in zip(names, halves, where)}
 
 
+def strips(d, alpha, trim):
+    """(place along the half span from 0 to 1, lift coefficient) for each strip of the right wing."""
+    push, _ = _run(d, alpha, trim)[1]["wing_right"]
+    edges = (1 - np.cos(np.linspace(0, np.pi, CHORDWISE + 1))) / 2
+    side = (1 - np.cos(np.linspace(0, np.pi, SPANWISE + 1))) / 2
+    return (side[1:] + side[:-1]) / 2, np.asarray(push) @ np.diff(edges)
+
+
+def strip_lift(d):
+    """(place, lift coefficient at zero total lift, how much it gains per unit of total lift) for each strip of the wing, with the
+    tail keeping the nose level. The solver is linear, so three runs give every other one."""
+    base, up, tail = (lattice(d, a, t) for a, t in ((0, 0), (4, 0), (0, 4)))
+    at = np.linalg.inv([(up - base)[:2] / 4, (tail - base)[:2] / 4]).T  # (angle, tail) for a unit of (lift, moment)
+    where, zero = strips(d, 0, 0)
+    turn = np.array([strips(d, 4, 0)[1] - zero, strips(d, 0, 4)[1] - zero]) / 4
+    return where, zero - (at @ base[:2]) @ turn, at[:, 0] @ turn
+
+
+def first_stall(start, gain, limit):
+    """Total lift coefficient at which the first strip of a wing reaches its airfoil's limit: the critical section method (NACA
+    TN 1270, NACA Report 572). The wing as a whole gives out at about that point."""
+    rising = gain > 1e-6
+    return float(np.min((limit - start)[rising] / gain[rising])) if rising.any() else 0.0
+
+
 def short_period(z_alpha, m_alpha, m_q, m_alpha_dot):
     """(stiffness, damping) of the quick nose-up, nose-down motion, from the usual two-equation model:
     x'' + damping x' + stiffness x = 0. All inputs are per second or per second squared, normally negative."""
@@ -205,6 +230,18 @@ def clmax_2d(name, re):
     return float(np.max(polar(name, re, ALPHAS[ALPHAS >= 4])[0]))
 
 
+@lru_cache(maxsize=1024)
+def _clmax_step(name, step):
+    return clmax_2d(name, 1.05 ** step)
+
+
+def clmax_near(name, re):
+    """clmax_2d read between fixed Reynolds numbers 5% apart, which are remembered: much quicker when a design is run many times."""
+    at = math.log(re) / math.log(1.05)
+    step = math.floor(at)
+    return _clmax_step(name, step) + (_clmax_step(name, step + 1) - _clmax_step(name, step)) * (at - step)
+
+
 def profile_cd(name, re, cl):
     """Friction drag of an airfoil at a given lift, below its stall."""
     cls, cds = polar(name, re)
@@ -269,9 +306,15 @@ def analyse(d):
     # Stall speed. It depends on Reynolds number, which depends on speed, so iterate.
     # Each pass cuts the error by about ten, so four is plenty.
     v_stall = v
+    where, start, gain = strip_lift(d)
+    chords = np.linspace(d["wing.tip_chord_m"], d["wing.root_chord_m"], 3 if d["wing.tip_chord_m"] < d["wing.root_chord_m"] else 1)
+    camber = 100 * float(airfoil(d["wing.airfoil"]).max_camber())
     for _ in range(4):
-        clmax = rules.WING_CLMAX_FACTOR * clmax_2d(d["wing.airfoil"], v_stall * c / nu) \
-            * math.cos(math.radians(d["wing.sweep_deg"]))
+        limit = np.interp(1 - where, np.linspace(0, 1, len(chords)), [clmax_near(d["wing.airfoil"], v_stall * x / nu) for x in chords])
+        low, best, high = rules.max_lift(d["wing.airfoil"], camber, v_stall * c / nu)
+        clmax = first_stall(start, gain, limit * best * math.cos(math.radians(d["wing.sweep_deg"])))
+        # Never outside what any wing does: a design whose tail has to push very hard would give nonsense here.
+        clmax = min(max(clmax, 0.3 * float(np.mean(limit))), 1.2 * float(np.mean(limit)))
         v_stall = math.sqrt(2 * weight / (rho * s * clmax))
 
     # A real gust builds up and the aircraft rises with it. Standard relief factor, FAR 23.341.
@@ -288,7 +331,8 @@ def analyse(d):
         "wing_loading_n_m2": weight / s, "air_density_kg_m3": rho,
         "reynolds_cruise": v * c / nu, "reynolds_stall": v_stall * c / nu,
         "mach": v / float(atmo.speed_of_sound()),
-        "cl_cruise": cl_need, "cl_max": clmax, "lift_slope_per_deg": da[0],
+        "cl_cruise": cl_need, "cl_max": clmax, "cl_max_low": clmax * low / best, "cl_max_high": clmax * high / best,
+        "lift_factor": best, "camber_pct": camber, "lift_slope_per_deg": da[0],
         "gust_factor": gust_factor,
         "alpha_cruise_deg": float(alpha), "tail_trim_deg": float(trim),
         "static_margin_pct": float(sm), "static_margin_low_pct": float(sm_low), "static_margin_high_pct": float(sm_high),

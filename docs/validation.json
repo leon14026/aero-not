@@ -1,31 +1,43 @@
 {
  "measured_over_model": {
   "max_lift": {
+   "runs": 347,
+   "airfoils": 74,
+   "low": 0.837,
+   "middle": 0.943,
+   "high": 1.036,
+   "left_out_pct": 94
+  },
+  "max_lift_high_camber": {
    "below": {
-    "runs": 9,
-    "low": 0.76,
-    "middle": 0.932,
-    "high": 0.953
+    "runs": 10,
+    "airfoils": 4,
+    "low": 0.668,
+    "middle": 0.748,
+    "high": 0.905
    },
    "above": {
-    "runs": 24,
-    "low": 0.907,
-    "middle": 0.966,
-    "high": 1.051
+    "runs": 21,
+    "airfoils": 4,
+    "low": 0.765,
+    "middle": 0.977,
+    "high": 1.024
    }
   },
   "friction_drag": {
    "below": {
     "points": 47,
+    "airfoils": 9,
     "low": 0.962,
     "middle": 1.203,
     "high": 1.425
    },
    "above": {
-    "points": 129,
-    "low": 0.98,
-    "middle": 1.103,
-    "high": 1.203
+    "points": 131,
+    "airfoils": 9,
+    "low": 0.982,
+    "middle": 1.104,
+    "high": 1.206
    }
   }
  }

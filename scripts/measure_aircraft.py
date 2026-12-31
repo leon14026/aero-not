@@ -50,6 +50,25 @@ def flown(r):
                                     n["static_margin_low_pct"], n["static_margin_pct"], n["static_margin_high_pct"]))
 
 
+def bare_wing(r):
+    """Highest lift coefficient of one bare wing from NACA TN 1270: (measured, solver alone, our low, best, high).
+    The same method as physics.analyse, with no tail and an airfoil that gets thinner from root to tip."""
+    span = 15 * 0.3048
+    root = 2 * span / r["aspect_ratio"] / (1 + 1 / r["taper"])
+    d = spec.parse({"mass_kg": 100, "cruise_speed_ms": 60, "cg_x_m": root / 4, "tail": {"span_m": 1, "chord_m": 0.3, "x_m": 4},
+                    "wing": {"span_m": span, "root_chord_m": root, "tip_chord_m": root / r["taper"], "airfoil": r["root"], "washout_deg": r["washout_deg"]}})
+    where, zero = physics.strips(d, 0, 0)
+    rise = (physics.strips(d, 4, 0)[1] - zero) / 4
+    chord = root * (1 - (1 - 1 / r["taper"]) * where)
+    area = chord * np.diff((1 - np.cos(np.linspace(0, np.pi, len(where) + 1))) / 2)
+    whole = [float((x * area).sum() / area.sum()) for x in (zero, rise)]
+    ends = [physics.clmax_2d(r[k], r["reynolds"] * c * r["aspect_ratio"] / span) for k, c in (("root", root), ("tip", root / r["taper"]))]
+    limit = ends[0] + (ends[1] - ends[0]) * where
+    low, best, high = rules.max_lift(r["root"], 4.0, r["reynolds"])
+    top = [physics.first_stall(zero - rise * whole[0] / whole[1], rise / whole[1], limit * x) for x in (1.0, best)]
+    return r["cl_max"], top[0], top[1] * low / best, top[1], top[1] * high / best
+
+
 def compare(a):
     """{what: (measured low, measured high, solver alone, our low, our best, our high)}"""
     d = load(a)
@@ -70,8 +89,7 @@ def compare(a):
     body = 1.3 * rules.BODY_FILL[1] * d["length_m"] * d["body_depth_m"] ** 2 / (n["wing_area_m2"] * d["wing.span_m"])
     add("yaw_stiffness_per_rad", (best + body) / rules.FIN_LIFT[1] - body, low, best, high)
     lift = n["cl_max"] * area
-    weak, strong = rules.max_lift_band(n["reynolds_stall"])
-    add("cl_max", lift, lift * weak, lift, lift * strong)
+    add("cl_max", lift / n["lift_factor"], n["cl_max_low"] * area, lift, n["cl_max_high"] * area)
     return out
 
 
@@ -109,14 +127,14 @@ def tunnel(height):
     return -math.radians(sideways.body_dihedral(4, height * 6, 6, 36))
 
 
-def report(aircraft, naca, sides):
+def report(aircraft, naca, sides, wings):
     flights = [(r["aircraft"], flown(r)) for r in naca["rows"]]
     miss = [f[5] - f[0] for _, f in flights]
     found = {a["name"]: compare(a) for a in aircraft}
     span = lambda a, b, k: f"{a:.{k}f}" if f"{a:.{k}f}" == f"{b:.{k}f}" else f"{a:.{k}f} to {b:.{k}f}"
     out = ["# Checked against whole aircraft", "",
            "Written by `scripts/measure_aircraft.py` from `aircraft.json`. The airfoil tests are in [VALIDATION.md](VALIDATION.md).", "",
-           "Pitch stability is checked against thirteen aircraft, and the rest against two or three. Only the Ultra Stick and the half-scale Pioneer are the size Aeronaut is for. "
+           "Pitch stability is checked against thirteen aircraft, the highest lift against two aircraft and seven bare wings, and the rest against two or three. Only the Ultra Stick and the half-scale Pioneer are the size Aeronaut is for. "
            "So these ranges have evidence behind them, but for small aircraft they are not proven.", ""]
     for key, (title, k) in NAMES.items():
         out += [f"## {title}", "", "| Aircraft | Measured | Solver alone | Aeronaut's best guess | Aeronaut's range |", "|---|---|---|---|---|"]
@@ -135,6 +153,17 @@ def report(aircraft, naca, sides):
             out += ["", f"On average Aeronaut is out by {statistics.mean(miss):+.1f} points, and never by more than {max(map(abs, miss)):.1f}. The report chose its "
                     "propeller number (0.65) to fit these same aircraft, so this checks our solver more than the propeller formula. The Navion, with and without its "
                     "propeller, is the independent check of that formula.", ""]
+        if key == "cl_max":
+            rows = [(r, bare_wing(r)) for r in wings["rows"]]
+            out += ["### Seven bare wings in a NACA tunnel", "",
+                    "Large, smooth wings that get thinner towards the tip, at Reynolds numbers of 3 to 4 million. Best guess and range are Aeronaut's.", "",
+                    "| Aspect ratio | Root chord / tip chord | Airfoil, root to tip | Measured | Solver alone | Best guess | Range | Measured / best guess |",
+                    "|---|---|---|---|---|---|---|---|"]
+            out += [f"| {r['aspect_ratio']:.0f} | {r['taper']} | {r['root'][4:]} to {r['tip'][4:]} | {m:.2f} | {solver:.2f} | {best:.2f} | {span(low, high, 2)} | {m / best:.2f} |"
+                    for r, (m, solver, low, best, high) in rows]
+            thin, thick = ([m / best for r, (m, _, _, best, _) in rows if (int(r["root"][-2:]) > 20) == fat] for fat in (False, True))
+            out += ["", f"The best guess is {100 * statistics.mean(thin) - 100:+.0f}% out on average for roots up to 20% thick, and {100 * statistics.mean(thick) - 100:+.0f}% for thicker ones, "
+                    "where the airfoil model gives too much lift. Few small aircraft have a wing that thick. These wings and the two aircraft set the range, so they show that it fits, not that it is proven.", ""]
         if key == "yaw_stiffness_per_rad":
             out += ["### Small surfaces in wind tunnels", "",
                     "Lift gained per degree by a plain rectangular surface the shape of a tail or fin.", "",
@@ -193,6 +222,8 @@ def report(aircraft, naca, sides):
             "Light Single-Engine Low-Wing Airplane*, [NASA TN D-5857](https://ntrs.nasa.gov/citations/19700022370), 1970. Figures 2, 5, 23 and 25.",
             "- Body and propeller formulas, and nine aircraft in flight: R. Gilruth and M. White, *Analysis and Prediction of Longitudinal Stability of Airplanes*, "
             "[NACA Report 711](https://ntrs.nasa.gov/citations/19930091789), 1941. Equation 1, table I, figures 3, 7, 8 and 12.",
+            "- Seven bare wings: R. Neely, T. Bollech, G. Westrick and R. Graham, *Experimental and Calculated Characteristics of Several NACA 44-Series Wings With "
+            "Aspect Ratios of 8, 10, and 12 and Taper Ratios of 2.5 and 3.5*, [NACA TN 1270](https://ntrs.nasa.gov/citations/19930081871), 1947. Tables I and II, smooth front edge.",
             "- Ultra Stick 120, lift and pitch: G. Hoe, D. B. Owens and C. Denham, *Forced Oscillation Wind Tunnel Testing for FASER Flight Research Aircraft*, "
             "[NASA](https://ntrs.nasa.gov/citations/20120014506), 2012. Figures 6 and 7.",
             "- Ultra Stick 120, the rest: NASA Langley tunnel tests of the University of Minnesota's FASER aircraft. Geometry and values as collected by the "
@@ -222,7 +253,9 @@ NOTES = {
                          "the range is wider.",
     "yaw_stiffness_per_rad": "All three fins pull harder than the solver says, by 1.08 to 1.28 times. Small surfaces in wind tunnels do the same (next table), so the "
                              "best guess is now 1.15 times the solver, with a range of 0.88 to 1.3.",
-    "cl_max": "Real wings gave less lift than the best guess, so the low end of the range moved down (0.94 to 0.90 of the usual 90% rule). "
+    "cl_max": "Aeronaut raises the lift until the first strip of the wing reaches what its airfoil can hold, and calls that the stall. \"Solver alone\" is that figure with the "
+              "airfoil model as it is. The best guess then takes off 6% for the airfoil (or what wind tunnel tests of that airfoil found, see [VALIDATION.md](VALIDATION.md)) and 5% for the whole wing. "
+              "Before version 0.22 the best guess was 90% of the airfoil's own maximum, which was too high for every wing on this page. "
               "The Navion's own airfoils are not in our library, so its row is the weaker one.",
     "lift_slope_per_rad": "No range is used for this one. The body and gaps cost the full-size aircraft about a tenth, which matters little to the checks that use it.",
 }
@@ -232,6 +265,7 @@ if __name__ == "__main__":
     aircraft = json.loads((ROOT / "docs/aircraft.json").read_text(encoding="utf-8"))
     naca = json.loads((ROOT / "docs/naca711.json").read_text(encoding="utf-8"))
     sides = json.loads((ROOT / "docs/sideways.json").read_text(encoding="utf-8"))
-    text = report(aircraft, naca, sides)
+    wings = json.loads((ROOT / "docs/naca1270.json").read_text(encoding="utf-8"))
+    text = report(aircraft, naca, sides, wings)
     (ROOT / "docs/WHOLE_AIRCRAFT.md").write_text(text, encoding="utf-8")
     print(text)
