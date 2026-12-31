@@ -173,7 +173,7 @@ def about_guesses(d, cases, words_now, words_exact, trusted):
     if marked:
         low, high = (round(abs(x - 1) * 100) for x in rules.GUESSED_PART)
         names = [p["name"] for p in marked]
-        text = (f"Guessed weights: {', '.join(names if len(names) < 5 else [*names[:3], f'and {len(names) - 3} more'])}. {'It' if len(names) == 1 else 'Each'} may really be {low}% lighter to {high}% heavier, "
+        text = (f"Guessed weights: {'; '.join(names if len(names) < 5 else [*names[:3], f'and {len(names) - 3} more'])}. {'It' if len(names) == 1 else 'Each'} may really be {low}% lighter to {high}% heavier, "
                 f"which puts the total at {kg} kg and the balance point at {cg} m.")
     else:
         moved = [f"{name}, which may really be {value}" for key, name, value in
