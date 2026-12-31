@@ -1,0 +1,69 @@
+Please write the aircraft we designed in this chat as a design file for Aeronaut, a tool that checks whether a small aircraft would fly steadily. Answer with one JSON code block in the shape below. Replace every NUMBER and TEXT.
+
+Rules
+- Describe the design as it is. Don't change it to make it pass, and don't predict the result.
+- Units are metres, kilograms, seconds, newtons and degrees. Convert if you need to, and write numbers without units.
+- Every place ("x") is measured backwards from the front edge of the wing where it meets the body. Something ahead of that edge gets a negative number.
+- If this chat never settled a value but you can make a sensible estimate, use it and add the field's name to "assumed", such as "wing.airfoil". If you can't, leave the field out. Never invent one without listing it.
+- In the parts list, add "guess": true to every part that was not weighed or taken from a data sheet. Don't list parts in "assumed".
+- List every part, with the wing, tail, fin and body too. If there are no part weights, leave out "parts" and give "mass_kg" (everything, with battery and payload) and "cg_x_m" (the balance point) instead.
+- Use only the field names below. Leave out what the aircraft does not have, such as "power" for a glider.
+
+{
+  "name": "TEXT",
+  "cruise_speed_ms": NUMBER,
+  "length_m": NUMBER,
+  "body_depth_m": NUMBER,
+  "body_width_m": NUMBER,
+  "wing": {
+    "span_m": NUMBER,
+    "root_chord_m": NUMBER,
+    "tip_chord_m": NUMBER,
+    "airfoil": "TEXT",
+    "incidence_deg": NUMBER,
+    "washout_deg": NUMBER,
+    "sweep_deg": NUMBER,
+    "dihedral_deg": NUMBER,
+    "position": "TEXT"
+  },
+  "tail": {
+    "span_m": NUMBER,
+    "chord_m": NUMBER,
+    "x_m": NUMBER,
+    "z_m": NUMBER,
+    "incidence_deg": NUMBER,
+    "airfoil": "TEXT"
+  },
+  "fin": {
+    "height_m": NUMBER,
+    "chord_m": NUMBER,
+    "x_m": NUMBER
+  },
+  "parts": [
+    { "name": "TEXT", "mass_kg": NUMBER, "x_m": NUMBER, "length_m": NUMBER, "guess": true }
+  ],
+  "power": {
+    "prop_diameter_in": NUMBER,
+    "prop_pitch_in": NUMBER,
+    "prop_make": "TEXT",
+    "prop_x_m": NUMBER,
+    "motor_kv": NUMBER,
+    "motor_resistance_ohm": NUMBER,
+    "motor_no_load_a": NUMBER,
+    "motors": NUMBER,
+    "battery_cells": NUMBER,
+    "battery_mah": NUMBER
+  },
+  "extra_drag_area_m2": NUMBER,
+  "assumed": ["TEXT"]
+}
+
+What the less obvious ones mean
+- wing.span_m and tail.span_m: tip to tip. wing.root_chord_m: front to back where the wing meets the body. wing.airfoil: a NACA number such as naca2412, or a name such as clarky or sd7037.
+- wing.incidence_deg: how far the wing is tilted nose-up on the body. wing.washout_deg: how far the tip is twisted nose-down. wing.position: high, middle or low on the body.
+- tail.x_m and fin.x_m: from the front edge of the wing root to the front edge of the tail or fin. tail.z_m: height above the wing. fin.chord_m: average chord of fin and rudder together. fin.height_m: 0 if there is no fin.
+- body_depth_m and body_width_m: tallest and widest part of the body, without wing or fin. length_m: whole aircraft, nose to tail.
+- parts: x_m is the middle of the part, and length_m is how far it stretches from nose to tail.
+- power.prop_make: apc or other. power.motor_resistance_ohm: 82 milliohm is 0.082. If you give one of the motor, propeller and battery values, give them all.
+- extra_drag_area_m2: drag coefficient times area for everything except the wing and tail.
+- Two more, if they apply: "altitude_m" at the top, if it flies well above sea level, and "thrust_n" (thrust at cruise speed) instead of the whole "power" block, if only the thrust is known.

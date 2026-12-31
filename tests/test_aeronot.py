@@ -10,7 +10,7 @@ import sys
 import numpy as np
 import pytest
 
-from aeronot import balance, airflow, analysis, api, flight, physics, power, referee, report, rules, sideways, spec
+from aeronot import advice, balance, airflow, analysis, api, flight, physics, power, referee, report, rules, sideways, spec
 from aeronot.rules import CANT, CATASTROPHIC, DYNAMIC, PASS, SLUGGISH
 
 ROOT = pathlib.Path(__file__).parent.parent
@@ -348,7 +348,7 @@ def test_wing_position_moves_the_sideways_motions_and_nothing_else():
     spiral = {p: next(c for c in r["checks"] if c["key"] == "spiral") for p, r in results.items()}
     assert spiral["high"]["best"] < spiral["Middle"]["best"] < spiral["low"]["best"] and spiral["Middle"]["best"] == spiral[None]["best"]
     assert all(spiral[None]["high"] > spiral[p]["high"] for p in ("high", "Middle"))
-    assert "more accurate" in spiral[None]["note"] and "more accurate" not in spiral["high"]["note"]
+    assert [any("where the wing sits" in x for x in advice.missing(design(wing__position=p), results[p]["numbers"])) for p in (None, "high")] == [True, False]
     rest = [[c for c in r["checks"] if c["key"] not in ("weave", "spiral")] for r in results.values()]
     assert all(x == rest[0] for x in rest)
     with pytest.raises(spec.SpecError, match="high, middle or low"):
@@ -424,8 +424,9 @@ def test_knowing_the_body_and_propeller_narrows_the_range():
     no_prop = full | {k: None for k in full if k.startswith("power.")}
     nothing = no_prop | {"body_depth_m": None, "fin.height_m": None}
     assert width(full) == pytest.approx(11) and width(full) < width(no_prop) <= width(nothing) + 0.1
-    notes = lambda d: next(c["note"] for c in referee.check(d)["checks"] if c["key"] == "stability")
-    assert notes(full) == "" and "propeller" in notes(no_prop) and "length" in notes(nothing)
+    asks = lambda d: " ".join(advice.missing(d, physics.analyse(d)))
+    full["wing.position"] = no_prop["wing.position"] = "high"
+    assert asks(full) == "" and "propeller" in asks(no_prop) and "body depth" not in asks(no_prop) and "body depth" in asks(nothing)
 
 
 def test_neutral_point_is_where_the_margin_runs_out():
@@ -1149,7 +1150,7 @@ def test_guessed_weights_widen_the_ranges_and_never_narrow_them():
         assert r["guess"]["if_exact"] == sure["words"] == "Pass"
         assert r["balance"]["side"] == ("inside" if names == ["Receiver"] else None)
     assert sure["guess"] is None and r["words"] == "Can't say"  # every weight guessed: too little is known
-    assert "Weigh this one first, because it moves the balance most: Battery." in r["guess"]["text"]
+    assert r["next"]["fill"][0].startswith("Weigh this part first: Battery.") and "the label would be Pass" in r["guess"]["exact"]
 
 
 def test_the_range_reaches_the_same_design_with_a_heavier_part():
@@ -1169,7 +1170,7 @@ def test_a_guessed_total_or_balance_point_counts_too():
     assert width(place, "stability") == pytest.approx(width(sure, "stability") + 10, abs=0.1)  # 5% of the chord each way
     assert referee.check(design(assumed=["wing.airfoil"]))["guess"] is None
     text = report.render(place)
-    assert place["guess"]["text"] in text and "The label is only as good" not in text
+    assert place["guess"]["text"] in text and place["guess"]["exact"] in text and "The label is only as good" not in text
 
 
 def test_a_whole_list_can_be_marked_as_guessed():
@@ -1189,6 +1190,122 @@ def test_analyze_says_when_the_weight_is_a_guess():
     d = spec.parse(guessing("Battery"))
     a = analysis.study(d, physics.analyse(d))
     assert a["weight_guessed"] and "the ranges here do not allow for that" in analysis.render(a)
+
+
+# --- What to do next ---
+
+def shift(d, words):
+    """The change a piece of advice names, made to a design. One entry for every way the advice names."""
+    chord = d["wing.root_chord_m"]
+    known = {"less weight": {"mass_kg": 0.9 * d["mass_kg"]}, "more wing area": {k: 1.1 * d[k] for k in ("wing.root_chord_m", "wing.tip_chord_m")},
+             "a faster cruise": {"cruise_speed_ms": 1.1 * d["cruise_speed_ms"]}, "balance point further forward": {"cg_x_m": d["cg_x_m"] - 0.05 * chord},
+             "balance point further back": {"cg_x_m": d["cg_x_m"] + 0.05 * chord}, "a larger tail": {"tail.span_m": 1.15 * d["tail.span_m"]},
+             "a smaller tail": {"tail.span_m": 0.85 * d["tail.span_m"]}, "more dihedral": {"wing.dihedral_deg": d["wing.dihedral_deg"] + 2},
+             "a larger fin": {"fin.height_m": 1.2 * (d["fin.height_m"] or 0)}, "a smaller fin": {"fin.height_m": 0.8 * (d["fin.height_m"] or 0)},
+             "heavy parts closer to the balance point": {"pitch_inertia_kg_m2": 0.7 * (d["pitch_inertia_kg_m2"] or 0)},
+             "more thrust": {"thrust_n": 1.2 * (d["thrust_n"] or 0)}, "less body drag": {"extra_drag_area_m2": 0.8 * (d["extra_drag_area_m2"] or 0)}}
+    return known[words]
+
+
+@pytest.mark.parametrize("name", ["trainer", "parts_list", "heavy_ends", "two_kilo_drone", "big_fin"])
+def test_every_change_the_advice_names_moves_the_number_the_right_way(name):
+    d = spec.parse(example(name))
+    if d["pitch_inertia_kg_m2"] is None:
+        d["pitch_inertia_kg_m2"] = d["mass_kg"] * (rules.GYRATION[1] * d["length_m"] / 2) ** 2  # what the estimate uses
+    before = {c["key"]: c["best"] for c in referee.measure(d)["checks"]}
+    scale, seen = rules.scales(rules.DEFAULTS, None, d["wing.span_m"]), {}
+    for key, best in before.items():
+        zones = [{"from": a if math.isfinite(a) else None, "to": b if math.isfinite(b) else None, "label": label} for a, b, label in scale[key]]
+        zone = next(z for z in zones if z["label"] == PASS)
+        for low, high, way in ((-1e6, zone["from"], 1), (zone["to"], 1e6, -1)):  # failing below the pass zone, and above it
+            text = None if low is None or high is None or key == "trim" else advice.changes({"key": key, "low": low, "best": best, "high": high, "scale": zones}, d, set())
+            for words in re.split(r", or | or |, ", text) if text else []:
+                change = shift(d, words)
+                if "power.prop_diameter_in" in d and d["power.prop_diameter_in"] and "thrust_n" in change:
+                    continue  # the motor sets the thrust
+                if str(change) not in seen:
+                    seen[str(change)] = {c["key"]: c["best"] for c in referee.measure(d | change)["checks"]}
+                assert way * (seen[str(change)][key] - best) > 0, (key, words)
+    assert len(seen) >= 9
+
+
+def test_the_tail_angle_it_names_flies_level():
+    d = design(tail__incidence_deg=12)
+    r = referee.check(d)
+    text = next(x for x in r["next"]["change"] if x.startswith("Level flight"))
+    angle = float(re.search(r"to about (-?[\d.]+) degrees", text)[1])
+    trim = next(c for c in referee.check(d | {"tail.incidence_deg": angle})["checks"] if c["key"] == "trim")
+    assert abs(trim["best"]) < 0.5 and trim["verdict"] == PASS
+
+
+def test_what_it_asks_for_narrows_the_range():
+    full = spec.parse(example("parts_list"))
+    width = lambda d, key: next(c["high"] - c["low"] for c in referee.measure(d)["checks"] if c["key"] == key)
+    motor = {k: None for k in full if k.startswith("power.")}
+    for gone, asked in ((motor, "motor"), ({"body_depth_m": None, "body_width_m": None, "fin.height_m": None, "fin.chord_m": None}, "body depth"),
+                        ({"pitch_inertia_kg_m2": None}, "parts list")):
+        less = full | gone
+        found = {what: keys for what, keys in advice.missing(less, physics.analyse(less)).items() if asked in what}
+        assert found, asked
+        for keys in found.values():
+            assert all(width(less, k) > width(full, k) for k in keys), (asked, keys)
+
+
+def test_the_advice_is_short_when_there_is_nothing_to_say():
+    sure = referee.check(spec.parse(example("parts_list")))
+    assert sure["words"] == "Pass" and sure["next"] == {"fill": [], "change": [], "own": ""} and "What to do next" not in report.render(sure)
+    outside = referee.check(design(cruise_speed_ms=99, mass_kg=1.0, altitude_m=0, wing__sweep_deg=40))
+    assert outside["outside_model"] and outside["next"]["fill"] == []
+    bare = design()
+    bare.update({"length_m": None, "fin.height_m": None, "fin.chord_m": None, "thrust_n": None})
+    text = " ".join(referee.check(bare)["next"]["fill"])
+    assert all(x in text for x in ("the length", "the fin", "thrust check", "nothing here says it is safe sideways"))
+
+
+def test_it_says_when_only_the_model_is_left():
+    heavy = spec.parse(example("parts_list")) | {"cg_x_m": 0.12}
+    r = referee.check(heavy)
+    assert r["verdict"] != PASS and r["next"]["fill"] == [] and "model's own error" in r["next"]["own"] and r["next"]["change"]
+
+
+# --- Bringing in a design from a chat ---
+
+def test_the_prompt_for_a_chat_names_only_real_fields_and_every_needed_one():
+    text = (ROOT / "web/request.txt").read_text()
+    shape = json.loads(text[text.index("{\n"):text.index("\n}\n") + 2].replace("NUMBER", "1"))
+    known = set(spec.REQUIRED) | set(spec.REQUIRED_TEXT) | set(spec.OPTIONAL) | set(spec.NO_DEFAULT) | spec.TEXT | {"assumed", "parts"}
+    asked = set(spec._flatten(shape))
+    assert asked <= known and set(shape["parts"][0]) == {"name", "mass_kg", "x_m", "length_m", "guess"}
+    named = {k for k in known if k in asked or f'"{k}"' in text}
+    # Left out on purpose: the user's own limits, notes, and two values a chat would only be guessing at.
+    assert {k for k in known - named if not k.startswith("requirements.")} == {"notes", "pitch_inertia_kg_m2", "power.motor_max_a"}
+    page = {f["key"] for g in json.loads((ROOT / "web/fields.json").read_text()) for f in g["fields"]}
+    assert asked - page <= {"name", "parts", "assumed"}  # everything a chat fills in can be seen and changed
+
+
+def test_the_page_finds_a_design_in_a_chats_answer():
+    if not shutil.which("node"):
+        pytest.skip("Node.js is not installed")
+    plain = json.dumps(example("parts_list"), indent=2)
+    answers = {"plain": plain, "in a message": f"Here {{it}} is, a \"trainer\":\n```json\n{plain}\n```\nI guessed {{two}} weights.", "curly quotes": plain.replace('"', "\u201d"),
+               "comma and note": plain[:-2] + ", // the end\n}", "cut short": plain[:300], "no design": "It looks {} good.",
+               "another block": '{"steps": ["build", "fly"]}', "the prompt itself": (ROOT / "web/request.txt").read_text()}
+    code = (f"import {{ findDesign }} from {json.dumps((ROOT / 'web/paste.js').as_uri())};\nconst all = {json.dumps(answers)};\n"
+            "console.log(JSON.stringify(Object.fromEntries(Object.entries(all).map(([k, t]) => [k, findDesign(t, (x) => x)]))));")
+    out = json.loads(subprocess.run(["node", "--input-type=module", "-e", code], capture_output=True, text=True, check=True, timeout=60).stdout)
+    for name in ("plain", "in a message", "curly quotes", "comma and note"):
+        assert out[name] == example("parts_list"), name
+    assert [k for k, v in out.items() if v is None] == ["cut short", "no design", "another block", "the prompt itself"]
+
+
+def test_unknown_fields_are_named_one_by_one():
+    """The page takes the names out of these sentences for its button that leaves them out."""
+    raw = example("parts_list") | {"colour": "red", "assumed": ["wing.airfoil", "battery"]}
+    raw["parts"][0]["material"] = "foam"
+    problems = json.loads(api.handle("check", json.dumps(raw)))["problems"]
+    assert len(problems) == 3
+    assert any(re.match(r"Unknown field 'colour'\.", p) for p in problems) and any(p.startswith("Unknown field 'battery' in 'assumed'") for p in problems)
+    assert any(re.fullmatch(r"Part '.*' has an unknown field 'material'\.", p) for p in problems)
 
 
 # --- Analyze ---

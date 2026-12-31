@@ -19,7 +19,9 @@ header { display: flex; flex-wrap: wrap; gap: 10px 24px; align-items: center; ju
 .brand { display: flex; gap: 12px; align-items: center; }
 h1 { font-size: 21px; line-height: 1.1; font-weight: 600; }
 .brand p { font-size: 14px; color: #c5d5e1; }
-.actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.actions { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; max-width: 100%; }
+.actions .select { max-width: 100%; }
+.actions select { max-width: min(100%, 300px); }
 .actions button, .actions select { height: 36px; padding: 0 13px; border: 1px solid #55708a; border-radius: 4px; background: transparent; color: #fff; font-weight: 500; }
 .actions select option { color: var(--ink); background: #fff; }
 .actions button:hover, .actions select:hover { background: #24475f; }
@@ -96,6 +98,23 @@ progress { width: 100%; height: 10px; margin-top: 8px; accent-color: var(--blue)
 .headline h2 { font-size: 46px; line-height: 1; font-weight: 600; letter-spacing: -.01em; }
 .headline p { font-size: 17px; max-width: 58ch; flex: 1 1 300px; }
 .PASS { color: var(--pass); } .SLUGGISH { color: var(--sluggish); } .DYNAMIC { color: var(--dynamic); } .CATASTROPHIC { color: var(--catastrophic); } .CANT { color: var(--cant); }
+.headline .exact { flex: 1 1 100%; }
+.exact strong { font-weight: 600; }
+.next { margin: 18px 0 20px; max-width: 78ch; }
+.next h3 { font-size: 18px; font-weight: 600; }
+.next h4 { margin: 10px 0 2px; font-size: 15px; font-weight: 500; }
+.next ul { margin: 0; padding-left: 20px; }
+.next li { margin: 3px 0; }
+dialog { width: min(640px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; padding: 20px 24px; border: 1px solid var(--navy); border-radius: 6px; background: var(--paper); color: var(--ink); }
+dialog::backdrop { background: rgb(22 50 74 / .55); }
+dialog h2 { font-size: 24px; line-height: 1.2; font-weight: 600; margin-bottom: 8px; }
+dialog h3 { font-size: 17px; font-weight: 600; margin: 18px 0 4px; }
+dialog .buttons { margin: 10px 0; }
+dialog details summary { font-size: 15px; font-weight: 500; }
+dialog pre { max-height: 210px; overflow: auto; margin: 8px 0 0; padding: 10px; border: 1px solid var(--line); background: #fff; font: 13px/1.4 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; }
+textarea { display: block; width: 100%; padding: 9px; border: 1px solid #9db0bd; border-radius: 3px; background: #fff; color: inherit; font: 14px/1.4 ui-monospace, Menlo, Consolas, monospace; resize: vertical; }
+dialog .error { color: var(--catastrophic); margin-top: 6px; }
+dialog .error:empty { display: none; }
 .reasons { margin: 0 0 14px; padding-left: 20px; }
 .check { display: grid; grid-template-columns: 215px minmax(120px, 1fr) 104px; gap: 4px 18px; align-items: center; padding: 11px 0; border-top: 1px solid var(--line); }
 .check h3 { font-size: 16px; font-weight: 500; line-height: 1.25; }
@@ -139,7 +158,7 @@ a { color: var(--blue); }
   .views button { padding: 0 9px; }
   .check { grid-template-columns: minmax(0, 1fr) auto; }
   .check .bar { grid-column: 1 / -1; grid-row: 2; }
-  .field input, .field select, .name input, .part input { font-size: 16px; }
+  .field input, .field select, .name input, .part input, textarea { font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
-@media print { body { display: block; height: auto; } header .actions, form, .views, .buttons { display: none; } main { display: block; height: auto; } .right { overflow: visible; } }
+@media print { body { display: block; height: auto; } header .actions, form, dialog, .views, .buttons { display: none; } main { display: block; height: auto; } .right { overflow: visible; } }

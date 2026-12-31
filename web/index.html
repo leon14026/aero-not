@@ -21,6 +21,7 @@
     <button id="analyze">Analyze</button>
     <button id="compare">Compare</button>
     <button id="open">Open</button>
+    <button id="paste">Paste design</button>
     <button id="save">Save</button>
     <button id="share">Copy link</button>
     <input id="file" type="file" accept=".json,application/json" hidden>
@@ -64,6 +65,18 @@
     </footer>
   </div>
 </main>
+<dialog id="chat" aria-labelledby="chatTitle">
+  <h2 id="chatTitle">Bring in a design from a chat</h2>
+  <p>Planned an aircraft with Claude or another chat? Two steps put it on this page. The chat only fills in the form: the solver here does the checking. You can also fill in the form yourself, with no AI at all.</p>
+  <h3>1. Ask the chat for the design</h3>
+  <p>Paste this into the chat where you planned the aircraft.</p>
+  <div class="buttons"><button type="button" id="copyRequest" class="main">Copy prompt for Claude</button></div>
+  <details id="requestBox"><summary>Read the prompt</summary><pre id="request" tabindex="0"></pre></details>
+  <h3><label for="answer">2. Paste the whole answer here</label></h3>
+  <textarea id="answer" rows="7" maxlength="200000" spellcheck="false" aria-describedby="answerError"></textarea>
+  <p class="error" id="answerError" role="alert"></p>
+  <div class="buttons"><button type="button" id="useAnswer" class="main">Check this design</button><button type="button" id="closeChat">Close</button></div>
+</dialog>
 <noscript>Aeronaut needs JavaScript to run the solver.</noscript>
 <script type="module" src="app.js"></script>
 </body>

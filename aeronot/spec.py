@@ -216,9 +216,12 @@ def parse(raw):
     if not flat.get("tail.airfoil"):
         defaults.append("tail.airfoil")
     assumed = flat.get("assumed") or []
-    if not isinstance(assumed, list) or any(a not in known for a in assumed):
+    if not isinstance(assumed, list) or any(not isinstance(a, str) for a in assumed):
         problems.append("'assumed' must be a list of field names that were guessed, for example [\"cg_x_m\"].")
         assumed = []
+    for a in assumed:
+        if a not in known:
+            problems.append(f"Unknown field '{a}' in 'assumed', the list of fields that were guessed.")
     if listed and not problems and not questions:
         kg, out["cg_x_m"], inertia = balance.add_up(parts)
         out["mass_kg"], out["parts"] = kg, parts

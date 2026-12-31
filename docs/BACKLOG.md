@@ -151,7 +151,7 @@ Short sprints. Each one ends with something usable.
 - [x] Yaw damping: looked for a better number and did not find one. Two flight tests of the same type of drone differ by a factor of two, so the range stays
 - [ ] A third small drone with a tail and full dimensions. Candidates we could not read: 1/3-scale Yak-54 (University of Kansas), SIG Rascal 110 (Air Force Institute of Technology), full-size Pioneer (tail position missing)
 
-## Sprint 24: guessed weights (0.20, this version)
+## Sprint 24: guessed weights (0.20, done)
 
 - [x] A guessed part weight, total mass or balance point widens every range, using what estimates were found to be off by
 - [x] The report says what the guesses do to the total and the balance point, what the label would be if they were right, and which part to weigh first
@@ -159,6 +159,15 @@ Short sprints. Each one ends with something usable.
 - [ ] A guessed place, and other guessed sizes, should widen the ranges too
 - [ ] The Analyze page's ranges take a guessed weight as exact, and say so
 - [ ] With guesses a check runs up to five times the solver, so the page takes about twice as long. Moving the balance point could reuse the solver's answers
+
+## Sprint 25: from a chat to a label, and without one (0.21, this version)
+
+- [x] **Paste design**: a prompt to copy into the chat where an aircraft was planned, and a box for its answer. The page finds the design in the text
+- [x] Fields the solver does not know can be left out with one button. Before, they stopped the check with no way to remove them on the page
+- [x] **What to do next**, worked out by the engine: what to fill in or weigh, and which way to change the design. A test runs every change it names
+- [x] The label with the guesses taken as right stands next to the label itself
+- [x] The page fits a phone's width. The list of examples used to push it wider
+- [ ] Try the prompt in real chats, and improve what they get wrong
 
 ## The game on a phone
 
@@ -180,6 +189,10 @@ Short sprints. Each one ends with something usable.
 - [x] The build stops if a package has no licence text, or if one is not on the page
 
 ## Next: make the ranges narrower again, with evidence
+
+Which range costs the most? Of 505 random designs, 263 pass every check but thrust on the best guess, and 17 pass for certain. Halving the stall ranges makes that 40, the sideways ones 31, the pitch ones 22, and all of them 105. Random designs often sit near a line, so this ranks the ranges. It is not a pass rate.
+
+- [ ] Stall: compare more wind tunnel airfoils, and give each measured one its own range. Two unusual airfoils (S1223 and USNPS-4) now set the low end for all of them at low speed
 
 - [ ] Why the Ultra Stick 120 is less stable than the formulas say: slowed air behind the body, or the assumed balance point
 - [ ] More measured aircraft, above all small ones with slim bodies

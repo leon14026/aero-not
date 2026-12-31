@@ -96,7 +96,26 @@ with sync_playwright() as p:
         print(f"{path.name}: page {shown}, command line {wanted}")
         if shown != wanted:
             errors.append(f"{path.name} differs")
+    # A design from a chat, with one guessed weight and one field the solver does not know.
+    chat = json.loads((ROOT / "examples/parts_list.json").read_text())
+    next(p for p in chat["parts"] if p["name"] == "Battery")["guess"] = True
+    chat["wing"]["material"] = "foam"
+    page.click("#paste")
+    page.wait_for_function("document.querySelector('#request').textContent.includes('cruise_speed_ms')")
+    page.fill("#answer", "no design in here")
+    page.click("#useAnswer")
+    if not page.inner_text("#answerError"):
+        errors.append("a pasted text without a design gives no message")
+    page.fill("#answer", f"Here it is:\n```json\n{json.dumps(chat)}\n```\nThe battery is a guess.")
+    page.click("#useAnswer")
+    page.click("text=Leave out what Aeronaut does not know")
+    page.wait_for_selector(".next", timeout=60_000)
+    print("pasted:", page.inner_text(".headline h2"), "|", page.inner_text(".exact"), "|", page.inner_text(".next li >> nth=0"))
+    if page.inner_text(".exact strong") != "Pass" or "Battery" not in page.inner_text(".next"):
+        errors.append("a pasted design is not read as a chat meant it")
     page.select_option("#examples", "parts_list.json")
+    page.wait_for_function("document.querySelector('#verdict').classList.contains('stale')")
+    page.wait_for_function("!document.querySelector('#verdict').classList.contains('stale')", timeout=60_000)
     page.wait_for_selector(".balance table", timeout=60_000)
     if page.locator(".balance tbody tr").count() != page.locator(".part").count():
         errors.append("the balance table does not match the parts list")
