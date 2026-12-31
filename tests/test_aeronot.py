@@ -201,6 +201,11 @@ def test_a_tested_airfoil_uses_its_own_result():
     assert rules.airfoil_lift("clarky", 3.4, 4e6) == pytest.approx(rules.AIRFOIL_LIFT)  # far faster than it was tested
 
 
+def test_an_airfoil_is_found_however_it_is_written():
+    a, b = (referee.check(design(wing__airfoil=name)) for name in ("naca2414", " NACA 2414"))
+    assert a["numbers"] == b["numbers"] and a["numbers"]["lift_factor"] < 0.85  # its own test, not the general range
+
+
 def test_very_cambered_airfoils_get_a_wide_range_when_slow():
     slow, fast = (rules.airfoil_lift("not tested", 9.0, x) for x in (9e4, 3e5))
     assert slow[0] < 0.7 and slow[1] < 0.8 < 0.9 < fast[1]
