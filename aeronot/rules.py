@@ -129,6 +129,14 @@ def max_lift_band(reynolds):
     return low * WING_LIFT[0], high * WING_LIFT[1]
 
 
+# --- Guessed weights: real / guess. docs/LABELS.md, "Guessed weights", has the evidence, which is thin. ---
+# MEASURED, rounded outwards: a 56 kg drone's seven parts came out at 0.82 to 1.20 of their estimates, and one at 1.69. Half of 46
+# spacecraft instruments ended between 0.99 and 1.27 of their early estimate, 1.14 on average, so the top end is further out.
+GUESSED_PART = (0.75, 1.4)
+GUESSED_MASS = (0.85, 1.2)         # a guessed total. Whole small aircraft came out at 0.92 to 1.10 of theirs. Rounded outwards: OURS
+GUESSED_BALANCE = 0.05             # OURS: a guessed balance point may be this much of the mean chord off, as in the stress test
+
+
 # --- Where the physics is trusted. Outside this, every check says CAN'T SAY. ---
 RE_MIN, RE_MAX = 8.0e4, 6.0e6      # wing Reynolds number at stall speed / at cruise
 MACH_MAX = 0.3

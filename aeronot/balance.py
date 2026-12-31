@@ -1,7 +1,11 @@
 """Weight and balance: add up a parts list, and work out where the balance point may sit."""
+import math
 import re
 
+from . import rules
+
 MAX_PARTS = 60
+ALLOWED_FOR = ("parts", "mass_kg", "cg_x_m")  # guesses that widen the ranges
 # Moving one of these changes the aerodynamics too, so it is a new design and not a balance fix.
 SHAPE = re.compile(r"\b(wings?|tail|stabili[sz]er|fin|rudder|elevator|body|fuselage)\b", re.I)
 
@@ -11,6 +15,37 @@ def add_up(parts):
     kg = sum(p["mass_kg"] for p in parts)
     cg = sum(p["mass_kg"] * p["x_m"] for p in parts) / kg
     return kg, cg, sum(p["mass_kg"] * ((p["x_m"] - cg) ** 2 + p["length_m"] ** 2 / 12) for p in parts)
+
+
+def guesses(d, chord):
+    """The same design with its guessed weights as far off as they may be, as a list of changes to it. Empty if none is guessed.
+
+    Errors in separate guesses have nothing to do with each other, so they partly cancel (root of the sum of their squares).
+    Each case is a real set of weights: the heaviest and lightest total, and the balance point furthest forward and back."""
+    out, marked = [], [p for p in d.get("parts") or [] if p["guess"]]
+    if marked:
+        kg, cg, inertia = add_up(d["parts"])
+        for effect in (lambda p: 1.0, lambda p: p["x_m"] - cg):
+            for way in (1, -1):
+                size = [p["mass_kg"] * (rules.GUESSED_PART[1] - 1 if way * effect(p) > 0 else 1 - rules.GUESSED_PART[0]) for p in marked]
+                push = [way * effect(p) * s for p, s in zip(marked, size)]
+                total = math.hypot(*push)
+                if total < 1e-12:
+                    continue
+                off = {id(p): s * x / total for p, s, x in zip(marked, size, push)}
+                k, c, i = add_up([{**p, "mass_kg": p["mass_kg"] + off.get(id(p), 0.0)} for p in d["parts"]])
+                # As changes, so that a stress test that is already heavier or tail-heavy keeps being so.
+                case = {"mass_kg": d["mass_kg"] * k / kg, "cg_x_m": d["cg_x_m"] + c - cg}
+                if inertia > 0 and (d.get("inertia_from_parts") or "pitch_inertia_kg_m2" in d["assumed"]):
+                    case["pitch_inertia_kg_m2"] = d["pitch_inertia_kg_m2"] * i / inertia
+                out.append(case)
+    elif not d.get("parts"):
+        if "mass_kg" in d["assumed"]:
+            out += [{"mass_kg": d["mass_kg"] * x} for x in rules.GUESSED_MASS]
+        if "cg_x_m" in d["assumed"]:
+            out += [{"cg_x_m": d["cg_x_m"] + x * rules.GUESSED_BALANCE * chord} for x in (-1, 1)]
+    seen = {tuple(f"{v:.9g}" for v in case.values()): case for case in out}  # with one guessed part, two pairs are the same
+    return list(seen.values())
 
 
 def window(n, least, most):

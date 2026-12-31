@@ -79,19 +79,15 @@ def stability_note(n):
     return f"The pitch stability range is wider because these are missing: {' and '.join(missing)}." if missing else ""
 
 
-def check(d):
+def measure(d):
+    """Every check's range for one design with exact weights, and the numbers behind them. No labels yet."""
     n = physics.analyse(d)
     lim = {k: d.get("requirements." + k) if d.get("requirements." + k) is not None else v
            for k, v in rules.DEFAULTS.items()}
-    scale = rules.scales(lim, d["requirements.max_stall_speed_ms"], d["wing.span_m"])
     checks = []
 
     def add(key, title, unit, low, best, high, note=""):
-        verdict, certain = judge(low, high, scale[key])
-        checks.append({"key": key, "title": title, "unit": unit, "low": low, "best": best, "high": high,
-                       "scale": [{"from": a if math.isfinite(a) else None, "to": b if math.isfinite(b) else None,
-                                  "label": label} for a, b, label in scale[key] if a < b],
-                       "verdict": verdict, "certain": certain, "note": note})
+        checks.append({"key": key, "title": title, "unit": unit, "low": low, "best": best, "high": high, "note": note})
 
     v, vs = d["cruise_speed_ms"], n["stall_speed_ms"]
     lift_low, lift_high = rules.max_lift_band(n["reynolds_stall"])
@@ -140,22 +136,82 @@ def check(d):
         add("spiral", "How fast a small bank grows by itself", "% per second", *side["spiral"],
             note=" ".join(([] if side["spiral"][0] >= 0 else ["Below zero, the wings level themselves."])
                           + ([] if d["wing.position"] else ["Say whether the wing sits high, in the middle or low on the body to make this more accurate."])))
+    return {"checks": checks, "numbers": n, "limits": lim, "motion": move, "straighten": yaw, "sideways": side}
 
-    reasons = envelope(d, n)
-    if reasons:
-        for c in checks:
-            c["verdict"], c["certain"] = CANT, True
+
+def widen(checks, others):
+    """Stretch each range so that it also covers the same check with the guessed weights off."""
+    out = []
     for c in checks:
-        c["words"] = words(c["verdict"], c["certain"])
-    verdict, certain = overall(checks)
+        # Weaving and spirals are left out of a case whose fin cannot hold it straight. The straightening check covers that one.
+        rows = [c] + [x for other in others for x in other if x["key"] == c["key"]]
+        if c["key"] == "nose_damping" and math.isfinite(c["best"]):
+            # Without stability there is no bobbing to measure. The stability check already covers that case.
+            rows = [x for x in rows if math.isfinite(x["best"])]
+        ends = [x[k] for x in rows for k in ("low", "high")]
+        bad = any(math.isnan(x) for x in ends)
+        out.append({**c, "low": math.nan if bad else min(ends), "high": math.nan if bad else max(ends)})
+    return out
+
+
+def label(checks, scale, trusted):
+    """The same checks with their labels, and the label of the whole design."""
+    out = []
+    for c in checks:
+        verdict, certain = judge(c["low"], c["high"], scale[c["key"]]) if trusted else (CANT, True)
+        out.append({**c, "verdict": verdict, "certain": certain, "words": words(verdict, certain),
+                    "scale": [{"from": a if math.isfinite(a) else None, "to": b if math.isfinite(b) else None, "label": name}
+                              for a, b, name in scale[c["key"]] if a < b]})
+    return out, overall(out)
+
+
+def about_guesses(d, cases, words_now, words_exact, trusted):
+    """What the guessed weights did to the ranges, in plain words."""
+    ends = {k: [f(case.get(k, d[k]) for case in [{}, *cases]) for f in (min, max)] for k in ("mass_kg", "cg_x_m")}
+    marked = [p for p in d.get("parts") or [] if p["guess"]]
+    kg, cg = (" to ".join(f"{x:.3g}" for x in ends[k]) for k in ("mass_kg", "cg_x_m"))
+    if marked:
+        low, high = (round(abs(x - 1) * 100) for x in rules.GUESSED_PART)
+        names = [p["name"] for p in marked]
+        text = (f"Guessed weights: {', '.join(names if len(names) < 5 else [*names[:3], f'and {len(names) - 3} more'])}. {'It' if len(names) == 1 else 'Each'} may really be {low}% lighter to {high}% heavier, "
+                f"which puts the total at {kg} kg and the balance point at {cg} m.")
+    else:
+        moved = [f"{name}, which may really be {value}" for key, name, value in
+                 (("mass_kg", "the total mass", kg + " kg"), ("cg_x_m", "the balance point", cg + " m")) if ends[key][0] < ends[key][1]]
+        text = f"Guessed: {', and '.join(moved)}."
+    text += " The ranges allow for that."
+    one = len(marked or moved) == 1
+    if trusted:
+        told = "the guess was" if one else "the guesses were"
+        text += f" If {told} exactly right, the label would be {words_exact if words_now != words_exact else 'the same'}."
+        if len(marked) > 1 and words_now != words_exact:
+            first = max(marked, key=lambda p: p["mass_kg"] * abs(p["x_m"] - d["cg_x_m"]))
+            text += f" Weigh this one first, because it moves the balance most: {first['name']}."
+    return {"parts": [p["name"] for p in marked], "if_exact": words_exact, "text": text, **ends}
+
+
+def check(d):
+    found = measure(d)
+    n, lim, move, yaw, side = (found[k] for k in ("numbers", "limits", "motion", "straighten", "sideways"))
+    scale = rules.scales(lim, d["requirements.max_stall_speed_ms"], d["wing.span_m"])
+    reasons = envelope(d, n)
+    checks, (verdict, certain) = label(found["checks"], scale, not reasons)
+    cases, guess = balance.guesses(d, n["mean_chord_m"]), None
+    if cases:
+        exact = words(verdict, certain)
+        others = [measure({**d, **case}) for case in cases]
+        checks, (verdict, certain) = label(widen(found["checks"], [x["checks"] for x in others]), scale, not reasons)
+        pitch = next(c for c in checks if c["key"] == "stability")
+        n = {**n, "static_margin_low_pct": pitch["low"], "static_margin_high_pct": pitch["high"]}
+        guess = about_guesses(d, cases, words(verdict, certain), exact, not reasons)
     result = {"name": d["name"], "verdict": verdict, "certain": certain, "words": words(verdict, certain),
               "meaning": MEANING[verdict] if certain else POSSIBLY[verdict], "checks": checks, "outside_model": reasons, "numbers": n,
-              "balance": balance.study(d, n, lim), "assumed": d["assumed"], "defaults": d["defaults"],
+              "balance": balance.study(d, n, lim), "guess": guess, "assumed": d["assumed"], "defaults": d["defaults"],
               "drag_known": d["extra_drag_area_m2"] is not None, "not_checked": ([] if yaw else ["whether it straightens, weaves or spirals after a sideways push (give the fin's size, the body's depth and the length to check it)"])
               + ([] if move else ["how the nose moves after a bump (give the aircraft's length to check it)"]) + NOT_CHECKED,
               # A plane that is not stable drifts off afterwards, so a neat settling curve would mislead.
               "sideways": side,
-              "motion": {"settle_s": move["settle_s"], "curve": move["curve"]} if move and sm > 0 else None,
+              "motion": {"settle_s": move["settle_s"], "curve": move["curve"]} if move and n["static_margin_pct"] > 0 else None,
               "versions": {"aeronot": __version__, **{p: version(p) for p in ("aerosandbox", "neuralfoil", "numpy")}}}
     result = rounded(result)
     result["fingerprint"] = hashlib.sha256(

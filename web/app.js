@@ -65,7 +65,8 @@ const guesses = () => Object.keys(inputs).filter((k) => inputs[k].guess.getAttri
 
 function load(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("not a design");
-  const flat = flatten(raw), marked = Array.isArray(flat.assumed) ? flat.assumed : [];
+  const flat = flatten(raw);
+  let marked = Array.isArray(flat.assumed) ? flat.assumed : [];
   design = {}; extras = {};
   $("name").value = typeof flat.name === "string" ? flat.name : "";
   for (const [k, f] of Object.entries(inputs)) {
@@ -74,6 +75,11 @@ function load(raw) {
     if (flat[k] !== undefined && flat[k] !== null) design[k] = flat[k];
   }
   parts = Array.isArray(flat.parts) ? flat.parts.filter((p) => p && typeof p === "object").map((p) => ({ ...p })) : [];
+  // "parts" with no part marked means the whole list is a guess. Marking each one lets the buttons take them off one by one.
+  if (parts.length && marked.includes("parts")) {
+    if (!parts.some((p) => p.guess === true)) for (const p of parts) p.guess = true;
+    marked = marked.filter((k) => k !== "parts");
+  }
   $("partsBox").open = parts.length > 0;
   drawParts();
   // Fields this page does not know are kept, so the solver can point them out.
@@ -240,6 +246,7 @@ function show(answer) {
   box.append(make("div", { className: "headline" }, make("h2", { className: css(r.verdict), textContent: tidy(r.words) }), make("p", { textContent: why })));
   if (r.outside_model.length) box.append(make("ul", { className: "reasons" }, ...r.outside_model.map((t) => make("li", { textContent: t }))));
   for (const c of r.checks) box.append(row(c));
+  if (r.guess) box.append(make("p", { className: "guessed", textContent: tidy(r.guess.text) }));
   box.append(make("p", { className: "key", textContent: "Each bar is the likely range, with a tick at the best guess. The shaded zone is where it passes. Ranges for airfoil lift and drag come from wind tunnel tests, and those for pitch and sideways stability from whole aircraft; the rest are engineering estimates." }));
 
   box.append(airBox);
@@ -252,7 +259,8 @@ function show(answer) {
   for (const [k, v] of facts) list.append(make("dt", { textContent: k }), make("dd", { textContent: v }));
   const notes = make("div", {}, make("h3", { textContent: "Not checked" }),
     make("p", { textContent: r.not_checked.join("; ").replace(/^./, (c) => c.toUpperCase()) + "." }));
-  if (r.assumed.length) notes.append(make("p", { className: "guessed", textContent: `Guessed: ${r.assumed.map((k) => (/^(wing|tail|fin)/.exec(k)?.[0] ?? "") + " " + (inputs[k]?.label.toLowerCase() ?? (k === "parts" ? "some weights in the parts list" : k))).join(", ").replace(/ +/g, " ").trim()}. The label is only as good as these.` }));
+  const rest = r.assumed.filter((k) => !(r.guess && ["parts", "mass_kg", "cg_x_m"].includes(k))); // the ranges already allow for those
+  if (rest.length) notes.append(make("p", { className: "guessed", textContent: `Guessed: ${rest.map((k) => (/^(wing|tail|fin)/.exec(k)?.[0] ?? "") + " " + (inputs[k]?.label.toLowerCase() ?? (k === "parts" ? "some weights in the parts list" : k))).join(", ").replace(/ +/g, " ").trim()}. The label is only as good as these.` }));
   box.append(make("div", { className: "after" }, make("div", {}, make("h3", { textContent: "Key numbers" }), list), notes));
 
   box.append(balancePanel(r.balance));

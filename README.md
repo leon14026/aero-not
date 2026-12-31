@@ -36,7 +36,7 @@ Fill in the motor, propeller and battery and it adds flight time, distance and t
 
 ## Parts list
 
-List the parts with their weights and places, and Aeronaut works out the mass, balance point and pitch inertia, shows how much each part matters, and says how far to move one if the balance is off. See `examples/parts_list.json`.
+List the parts with their weights and places, and Aeronaut works out the mass, balance point and pitch inertia, shows how much each part matters, and says how far to move one if the balance is off. Mark a weight as a guess and the ranges get wider to allow for it. See `examples/parts_list.json`.
 
 ## Compare two designs
 
