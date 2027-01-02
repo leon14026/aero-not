@@ -2,7 +2,7 @@
 
 Written by `scripts/measure_aircraft.py` from `aircraft.json`. The airfoil tests are in [VALIDATION.md](VALIDATION.md).
 
-Pitch stability is checked against thirteen aircraft, and the rest against two or three. Only the Ultra Stick and the half-scale Pioneer are the size Aeronaut is for. So these ranges have evidence behind them, but for small aircraft they are not proven.
+Pitch stability is checked against thirteen aircraft, the highest lift against two aircraft and seven bare wings, and the rest against two or three. Only the Ultra Stick and the half-scale Pioneer are the size Aeronaut is for. So these ranges have evidence behind them, but for small aircraft they are not proven.
 
 ## Pitch stability (static margin, % of chord)
 
@@ -63,10 +63,26 @@ A finer grid does not change the solver's figure, so the difference is real air 
 
 | Aircraft | Measured | Solver alone | Aeronaut's best guess | Aeronaut's range |
 |---|---|---|---|---|
-| Ultra Stick 120 | 0.94 to 1.10 | 1.15 | 1.15 | 0.93 to 1.28 |
-| Navion | 1.37 | 1.65 | 1.65 | 1.34 to 1.84 |
+| Ultra Stick 120 | 0.94 to 1.10 | 1.07 | 0.96 | 0.82 to 1.11 |
+| Navion | 1.37 | 1.64 | 1.47 | 1.25 to 1.69 |
 
-Real wings gave less lift than the best guess, so the low end of the range moved down (0.94 to 0.90 of the usual 90% rule). The Navion's own airfoils are not in our library, so its row is the weaker one.
+Aeronaut raises the lift until the first strip of the wing reaches what its airfoil can hold, and calls that the stall. "Solver alone" is that figure with the airfoil model as it is. The best guess then takes off 6% for the airfoil (or what wind tunnel tests of that airfoil found, see [VALIDATION.md](VALIDATION.md)) and 5% for the whole wing. Before version 0.22 the best guess was 90% of the airfoil's own maximum, which was too high for every wing on this page. The Navion's own airfoils are not in our library, so its row is the weaker one.
+
+### Seven bare wings in a NACA tunnel
+
+Large, smooth wings that get thinner towards the tip, at Reynolds numbers of 3 to 4 million. Best guess and range are Aeronaut's.
+
+| Aspect ratio | Root chord / tip chord | Airfoil, root to tip | Measured | Solver alone | Best guess | Range | Measured / best guess |
+|---|---|---|---|---|---|---|---|
+| 8 | 2.5 | 4416 to 4412 | 1.54 | 1.74 | 1.55 | 1.32 to 1.79 | 0.99 |
+| 10 | 2.5 | 4420 to 4412 | 1.43 | 1.69 | 1.51 | 1.29 to 1.74 | 0.95 |
+| 12 | 2.5 | 4424 to 4412 | 1.27 | 1.64 | 1.46 | 1.25 to 1.69 | 0.87 |
+| 8 | 2.5 | 4424 to 4412 | 1.37 | 1.69 | 1.50 | 1.29 to 1.74 | 0.91 |
+| 8 | 3.5 | 4415 to 4412 | 1.54 | 1.70 | 1.52 | 1.30 to 1.75 | 1.01 |
+| 10 | 3.5 | 4418 to 4412 | 1.45 | 1.70 | 1.52 | 1.30 to 1.75 | 0.95 |
+| 12 | 3.5 | 4422 to 4412 | 1.33 | 1.69 | 1.51 | 1.29 to 1.74 | 0.88 |
+
+The best guess is -2% out on average for roots up to 20% thick, and -11% for thicker ones, where the airfoil model gives too much lift. Few small aircraft have a wing that thick. These wings and the two aircraft set the range, so they show that it fits, not that it is proven.
 
 ## Lift gained with angle, per radian
 
@@ -143,6 +159,7 @@ On the Navion, with the tail set 5 degrees nose down, the measured nose-up push 
 
 - Navion: J. Shivers, M. Fink and G. Ware, *Full-Scale Wind-Tunnel Investigation of the Static Longitudinal and Lateral Characteristics of a Light Single-Engine Low-Wing Airplane*, [NASA TN D-5857](https://ntrs.nasa.gov/citations/19700022370), 1970. Figures 2, 5, 23 and 25.
 - Body and propeller formulas, and nine aircraft in flight: R. Gilruth and M. White, *Analysis and Prediction of Longitudinal Stability of Airplanes*, [NACA Report 711](https://ntrs.nasa.gov/citations/19930091789), 1941. Equation 1, table I, figures 3, 7, 8 and 12.
+- Seven bare wings: R. Neely, T. Bollech, G. Westrick and R. Graham, *Experimental and Calculated Characteristics of Several NACA 44-Series Wings With Aspect Ratios of 8, 10, and 12 and Taper Ratios of 2.5 and 3.5*, [NACA TN 1270](https://ntrs.nasa.gov/citations/19930081871), 1947. Tables I and II, smooth front edge.
 - Ultra Stick 120, lift and pitch: G. Hoe, D. B. Owens and C. Denham, *Forced Oscillation Wind Tunnel Testing for FASER Flight Research Aircraft*, [NASA](https://ntrs.nasa.gov/citations/20120014506), 2012. Figures 6 and 7.
 - Ultra Stick 120, the rest: NASA Langley tunnel tests of the University of Minnesota's FASER aircraft. Geometry and values as collected by the [da3Dalus](https://github.com/szymansk/da3dalus) project (Apache-2.0).
 - Half-scale Pioneer: P. Koch, *Flight Testing of a Half-Scale Remotely Piloted Vehicle*, Naval Postgraduate School, 1992, [AD-A248568](https://archive.org/details/DTIC_ADA248568), for the neutral point; and [*Initial flight test of half-scale unmanned air vehicle*](https://calhoun.nps.edu/server/api/core/bitstreams/10501964-bda0-427d-99c7-5566054c09f4/content), table 1, for the shape.

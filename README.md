@@ -114,14 +114,16 @@ Airfoil model against NASA's NACA 0012 tunnel data (Ladson, NASA TM 4074, 1988),
 | 15.5 to 17.5 deg | 6% | 16% |
 | Above 17.5 deg (stalled) | 62% | 89% |
 
-Small aircraft fly at far lower Reynolds numbers, where errors are larger. So the model was also compared with the University of Illinois low-speed tunnel tests, on nine airfoils small aircraft use:
+Small aircraft fly at far lower Reynolds numbers, where errors are larger. So the model was also compared with the University of Illinois low-speed tunnel tests:
 
-| | Reynolds number below 125,000 | Above 125,000 |
+| | Typical | Range |
 |---|---|---|
-| Real maximum lift, compared with the model | 5% to 24% lower | 9% lower to 5% higher |
-| Real friction drag, compared with the model | 4% lower to 43% higher | 2% lower to 20% higher |
+| Real maximum lift, compared with the model (74 airfoils) | 6% lower | 16% lower to 4% higher |
+| The same, for 4 airfoils with a lot of camber, Reynolds number below 125,000 | 25% lower | 33% to 9% lower |
+| Real friction drag (9 airfoils), Reynolds number below 125,000 | 20% higher | 4% lower to 43% higher |
+| Real friction drag (9 airfoils), above 125,000 | 10% higher | 2% lower to 21% higher |
 
-The referee's ranges for airfoil lift and drag cover these results. Details are in [docs/VALIDATION.md](docs/VALIDATION.md). The ranges for pitch stability, yaw stiffness and maximum lift are checked against whole aircraft in [docs/WHOLE_AIRCRAFT.md](docs/WHOLE_AIRCRAFT.md). Trim, induced drag and fuselage drag are still engineering estimates.
+The referee's ranges for airfoil lift and drag cover these results, and an airfoil that was in the tests uses its own. Details are in [docs/VALIDATION.md](docs/VALIDATION.md). The ranges for pitch stability, yaw stiffness and maximum lift are checked against whole aircraft and wings in [docs/WHOLE_AIRCRAFT.md](docs/WHOLE_AIRCRAFT.md). Trim, induced drag and fuselage drag are still engineering estimates.
 
 ## Built on
 

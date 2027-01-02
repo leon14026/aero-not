@@ -211,8 +211,8 @@ def parse(raw):
         problems.append("'wing.position' must be high, middle or low: where the wing sits on the body.")
     out["wing.position"] = place or None
     out["name"] = str(flat.get("name") or "unnamed design")
-    out["wing.airfoil"] = str(flat.get("wing.airfoil") or "").strip().lower()
-    out["tail.airfoil"] = str(flat.get("tail.airfoil") or "naca0012").strip().lower()
+    out["wing.airfoil"] = "".join(str(flat.get("wing.airfoil") or "").split()).lower()  # "Clark Y" and "clarky" are one airfoil
+    out["tail.airfoil"] = "".join(str(flat.get("tail.airfoil") or "naca0012").split()).lower()
     if not flat.get("tail.airfoil"):
         defaults.append("tail.airfoil")
     assumed = flat.get("assumed") or []

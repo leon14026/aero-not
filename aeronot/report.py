@@ -63,7 +63,7 @@ def render(r):
     out += ["", *_next(r["next"])][:-1]
     drag = "" if r["drag_known"] else " (wing and tail only, no fuselage)"
     out += ["", "## Key numbers", "",
-            f"- Stall speed: {_n(n['stall_speed_ms'])} m/s",
+            f"- Stall speed: {_n(n['stall_speed_ms'])} m/s, likely {_n(n['stall_speed_ms'] * (n['cl_max'] / n['cl_max_high']) ** 0.5)} to {_n(n['stall_speed_ms'] * (n['cl_max'] / n['cl_max_low']) ** 0.5)}",
             f"- Angle of attack in cruise: {_n(n['alpha_cruise_deg'])} deg",
             f"- Drag in cruise: {_n(n['drag_n'])}{'' if n['drag_n'] is None else ' N'}{drag}",
             f"- Lift-to-drag ratio: {_n(n['lift_to_drag'])}{drag}",
@@ -82,7 +82,7 @@ def render(r):
     if r["defaults"]:
         out += [f"Defaults used: {', '.join(r['defaults'])}.", ""]
     out += ["Not checked: " + "; ".join(r["not_checked"]) + ".", "",
-            "The ranges for airfoil lift and drag come from wind tunnel tests (docs/VALIDATION.md), and those for pitch and sideways stability from whole aircraft (docs/WHOLE_AIRCRAFT.md); the rest are engineering estimates. Early design use only, not a flight clearance.",
+            "The ranges for airfoil lift and drag come from wind tunnel tests (the UIUC Low-Speed Airfoil Test program, docs/VALIDATION.md), and those for pitch and sideways stability from whole aircraft (docs/WHOLE_AIRCRAFT.md); the rest are engineering estimates. Early design use only, not a flight clearance.",
             "", f"Fingerprint {r['fingerprint']} | " + ", ".join(f"{k} {v}" for k, v in r["versions"].items())]
     return "\n".join(out)
 

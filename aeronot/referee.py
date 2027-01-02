@@ -83,7 +83,7 @@ def measure(d):
         checks.append({"key": key, "title": title, "unit": unit, "low": low, "best": best, "high": high, "note": note})
 
     v, vs = d["cruise_speed_ms"], n["stall_speed_ms"]
-    lift_low, lift_high = rules.max_lift_band(n["reynolds_stall"])
+    lift_low, lift_high = n["cl_max_low"] / n["cl_max"], n["cl_max_high"] / n["cl_max"]
     vs_low, vs_high = vs / math.sqrt(lift_high), vs / math.sqrt(lift_low)
     add("speed_ratio", "Cruise speed vs stall speed", "x", v / vs_high, v / vs, v / vs_low)
     if d["requirements.max_stall_speed_ms"] is not None:

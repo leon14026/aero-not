@@ -10,7 +10,7 @@ import sys
 import numpy as np
 import pytest
 
-from aeronot import advice, balance, airflow, analysis, api, flight, physics, power, referee, report, rules, sideways, spec
+from aeronot import advice, balance, airflow, analysis, api, flight, physics, power, referee, report, rules, sideways, spec, tunnel
 from aeronot.rules import CANT, CATASTROPHIC, DYNAMIC, PASS, SLUGGISH
 
 ROOT = pathlib.Path(__file__).parent.parent
@@ -169,26 +169,78 @@ def test_length_shorter_than_the_tail_distance_is_refused():
 
 # --- The error ranges ---
 
-@pytest.mark.parametrize("measured,used", [("max_lift", rules.AIRFOIL_LIFT), ("friction_drag", rules.AIRFOIL_DRAG)])
-def test_ranges_cover_what_was_measured(measured, used):
-    found = json.loads((ROOT / "docs/validation.json").read_text())["measured_over_model"][measured]
-    for side in ("below", "above"):
-        low, high = used[side]
-        assert low <= found[side]["low"] and high >= found[side]["high"]
+MEASURED = json.loads((ROOT / "docs/validation.json").read_text())["measured_over_model"]
+
+
+def test_ranges_match_what_was_measured():
+    for used, found in ((rules.HIGH_CAMBER, MEASURED["max_lift_high_camber"]), (rules.AIRFOIL_DRAG, MEASURED["friction_drag"])):
+        for side in ("below", "above"):
+            assert used[side][0] <= found[side]["low"] and used[side][-1] >= found[side]["high"]
+    found = MEASURED["max_lift"]
+    assert rules.AIRFOIL_LIFT == pytest.approx([found[k] for k in ("low", "middle", "high")], abs=0.015)
+    assert found["airfoils"] > 70 and found["left_out_pct"] >= 93  # holds for airfoils that were not used to set it
 
 
 def test_lift_range_covers_nasa_stall_too():
     """An airfoil test that was not used to set the range."""
     t = ladson()
     measured = t[t[:, 0] < 17.5][:, 1].max()
-    low, high = rules.AIRFOIL_LIFT["above"]
+    low, _, high = rules.airfoil_lift("naca0012", 0.0, 6e6)
     assert low <= measured / physics.clmax_2d("naca0012", 6e6) <= high
 
 
-def test_ranges_widen_smoothly_for_small_slow_wings():
-    widths = [high - low for low, high in (rules.max_lift_band(re) for re in range(80_000, 300_000, 5_000))]
-    assert widths == sorted(widths, reverse=True) and widths[0] > 1.4 * widths[-1]
-    assert max(a - b for a, b in zip(widths, widths[1:])) < 0.05
+def test_a_tested_airfoil_uses_its_own_result():
+    clark, unknown = (rules.airfoil_lift(name, 3.4, 2e5) for name in ("clarky", "not tested"))
+    assert clark[1] == pytest.approx(tunnel.LIFT["clarky"][1][1]) and unknown == rules.AIRFOIL_LIFT
+    assert clark[2] - clark[0] < 0.6 * (unknown[2] - unknown[0])
+    for name, (below, above, fastest) in tunnel.LIFT.items():  # its own runs are always inside its range
+        for (low, _, high), re_number in ((below, 9e4), (above, 1.5e5)):
+            if low and re_number <= fastest:
+                ours = rules.airfoil_lift(name, 3, re_number)
+                assert ours[0] <= low <= high <= ours[2]
+    assert rules.airfoil_lift("clarky", 3.4, 4e6) == pytest.approx(rules.AIRFOIL_LIFT)  # far faster than it was tested
+
+
+def test_an_airfoil_is_found_however_it_is_written():
+    a, b = (referee.check(design(wing__airfoil=name)) for name in ("naca2414", " NACA 2414"))
+    assert a["numbers"] == b["numbers"] and a["numbers"]["lift_factor"] < 0.85  # its own test, not the general range
+
+
+def test_very_cambered_airfoils_get_a_wide_range_when_slow():
+    slow, fast = (rules.airfoil_lift("not tested", 9.0, x) for x in (9e4, 3e5))
+    assert slow[0] < 0.7 and slow[1] < 0.8 < 0.9 < fast[1]
+    for camber in np.arange(0, 12, 0.1):  # no jumps, either with camber or with speed
+        a, b = rules.max_lift("not tested", camber, 1e5), rules.max_lift("not tested", camber + 0.1, 1e5)
+        assert max(abs(x - y) for x, y in zip(a, b)) < 0.02
+    for name in ("s1223", "clarky", "not tested"):
+        rows = [rules.max_lift(name, 8.7, x) for x in range(80_000, 900_000, 2_000)]
+        assert max(abs(x - y) for a, b in zip(rows, rows[1:]) for x, y in zip(a, b)) < 0.03
+
+
+WINGS = json.loads((ROOT / "docs/naca1270.json").read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("wing", WINGS["rows"], ids=lambda w: f"{w['root']}-{w['aspect_ratio']:.0f}-{w['taper']}")
+def test_the_highest_lift_of_a_whole_wing_matches_naca_tests(wing):
+    measured, solver, low, best, high = measure_aircraft.bare_wing(wing)
+    assert low <= measured <= high and best == pytest.approx(measured, rel=0.16)
+    assert measured < solver  # so the best guess has to be below what the solver says
+
+
+def test_the_first_strip_to_stall_matches_the_lifting_line():
+    """Prandtl's theory for an untwisted wing: the wing gives out when its hardest working place does."""
+    d = spec.parse(TRAINER) | {"wing.root_chord_m": 0.24, "wing.tip_chord_m": 0.24, "wing.dihedral_deg": 0.0}
+    where, zero = physics.strips(d, 0, 0)
+    rise = physics.strips(d, 5, 0)[1] - zero
+    area = np.diff((1 - np.cos(np.linspace(0, np.pi, len(where) + 1))) / 2)
+    ours = physics.first_stall(np.zeros_like(rise), rise / (rise * area).sum() * area.sum(), np.ones_like(rise))
+    assert ours == pytest.approx(1 / lifting_line(1.8 / 0.24, 1.0, 2 * math.pi)[1].max(), rel=0.05)  # as close as the spread itself (above)
+
+
+def test_a_tail_that_pushes_down_costs_lift():
+    """Balance point further forward: the tail pushes down harder, the wing has to carry that too, and the stall comes sooner."""
+    front, back = (physics.analyse(design(cg_x_m=x)) for x in (0.05, 0.10))
+    assert front["cl_max"] < back["cl_max"] and front["stall_speed_ms"] > back["stall_speed_ms"]
 
 
 def test_drag_parts_add_up():
@@ -440,7 +492,7 @@ def test_neutral_point_is_where_the_margin_runs_out():
 
 
 def test_the_whole_aircraft_page_is_up_to_date():
-    assert (ROOT / "docs/WHOLE_AIRCRAFT.md").read_text(encoding="utf-8") == measure_aircraft.report(AIRCRAFT, NACA, SIDEWAYS)
+    assert (ROOT / "docs/WHOLE_AIRCRAFT.md").read_text(encoding="utf-8") == measure_aircraft.report(AIRCRAFT, NACA, SIDEWAYS, WINGS)
 
 
 def test_the_fin_stands_on_the_tail_unless_the_tail_is_on_the_fin():
@@ -1330,8 +1382,8 @@ def lifting_line(aspect, taper, slope, terms=40):
 def test_lift_spreads_along_the_wing_like_the_lifting_line(taper):
     root = 2 * 0.24 / (1 + taper)
     d = spec.parse(TRAINER) | {"wing.root_chord_m": root, "wing.tip_chord_m": root * taper, "wing.dihedral_deg": 0.0}
-    where, low = analysis.strips(d, 0, 0)
-    ours = analysis.strips(d, 5, 0)[1] - low  # the change with angle, so the airfoil's camber drops out
+    where, low = physics.strips(d, 0, 0)
+    ours = physics.strips(d, 5, 0)[1] - low  # the change with angle, so the airfoil's camber drops out
     chord = root * (1 - (1 - taper) * where)
     area = chord * np.diff((1 - np.cos(np.linspace(0, np.pi, len(where) + 1))) / 2)
     mean = (ours * area).sum() / area.sum()
@@ -1381,9 +1433,18 @@ def test_drag_parts_follow_the_hand_calculation():
 
 
 def test_the_tunnel_table_matches_the_validation_page():
-    rows = [r.split("|")[1:6] for r in (ROOT / "docs/VALIDATION.md").read_text().splitlines() if re.match(r"\| [a-z]+\d* \|", r)]
-    read = lambda c: None if c.strip() == "-" else int(c.strip().rstrip("%"))
-    assert {r[0].strip(): ((read(r[1]), read(r[2])), (read(r[3]), read(r[4]))) for r in rows} == analysis.TUNNEL
+    rows = [[c.strip() for c in r.split("|")[1:7]] for r in (ROOT / "docs/VALIDATION.md").read_text().split("## Each airfoil")[1].splitlines() if r.startswith("| ")][1:]
+    read = lambda c: None if c == "-" else int(c.rstrip("%"))
+    as_pct = lambda x: x and round(100 * (x - 1))
+    assert {r[0]: (read(r[1]), read(r[2])) for r in rows if r[3] != "-"} == {n: (as_pct(b[1]), as_pct(a[1])) for n, (b, a, _) in tunnel.LIFT.items()}
+    assert {r[0]: (read(r[4]), read(r[5])) for r in rows if r[4] != "-"} == tunnel.DRAG
+    assert analysis.tunnel("clarky", 2e5, 1e5) == {"lift_pct": as_pct(tunnel.LIFT["clarky"][1][1]), "drag_pct": tunnel.DRAG["clarky"][0]}
+    assert analysis.tunnel("s7055", 2e5, 1e5)["drag_pct"] is None and analysis.tunnel("naca4412", 2e5, 2e5) is None
+
+
+def test_the_stall_map_reaches_its_limit_at_the_stall_speed():
+    for changes in ({}, {"wing.root_chord_m": 0.36, "wing.tip_chord_m": 0.12}):
+        assert max(studied(**changes)[0]["map"]["used"][0]) == pytest.approx(1.0, abs=0.01)
 
 
 def test_analyze_on_the_page_and_the_command_line():

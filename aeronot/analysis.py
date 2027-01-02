@@ -10,18 +10,10 @@ import math
 import numpy as np
 
 from . import physics, power, rules
+from .tunnel import DRAG, LIFT
 
 SPEEDS, SHOWN = 241, 61            # worked out / sent to the page
 RE_STEPS = 7                       # the airfoil model is run at this many Reynolds numbers, and read in between
-
-# Tunnel result compared with the airfoil model: (max lift, friction drag), each below and above Re 125,000, in %.
-# Copied from docs/VALIDATION.md, made by scripts/measure_ranges.py.
-TUNNEL = {
-    "clarky": ((-7, -5), (20, 8)), "sd7037": ((-5, -4), (8, 8)), "e387": ((-7, -4), (36, 14)),
-    "naca6409": ((-7, -6), (-1, 12)), "sd7062": ((-5, 4), (25, 9)), "s1223": ((-24, -3), (21, 8)),
-    "rg15": ((-5, -7), (10, 9)), "usnps4": ((-17, -2), (22, 14)), "sd8020": ((None, None), (11, 16)),
-}
-TUNNEL_SPLIT = 1.25e5
 
 
 class Foil:
@@ -47,14 +39,6 @@ class Foil:
         return table[i, j] * (1 - f) + table[i + 1, j] * f
 
 
-def strips(d, alpha, trim):
-    """(place along the half span from 0 to 1, lift coefficient) for each strip of the right wing."""
-    push, _ = physics._run(d, alpha, trim)[1]["wing_right"]
-    edges = (1 - np.cos(np.linspace(0, np.pi, physics.CHORDWISE + 1))) / 2
-    side = (1 - np.cos(np.linspace(0, np.pi, physics.SPANWISE + 1))) / 2
-    return (side[1:] + side[:-1]) / 2, np.asarray(push) @ np.diff(edges)
-
-
 def balanced(d, cl):
     """Angle of attack and tail change for level, balanced flight at each lift coefficient."""
     base, up, tail = (physics.lattice(d, a, t) for a, t in ((0, 0), (4, 0), (0, 4)))
@@ -63,13 +47,10 @@ def balanced(d, cl):
     return np.linalg.solve([[da[0], dt[0]], [da[1], dt[1]]], np.array([cl - base[0], np.full_like(cl, -base[1])]))
 
 
-def stall_map(d, clmax_at, cl):
+def stall_map(d, limit, cl):
     """Share of its own lift limit that each strip uses, for every lift coefficient in cl."""
-    where, base = strips(d, 0, 0)
-    up, tail = strips(d, 4, 0)[1], strips(d, 0, 4)[1]
-    alpha, trim = balanced(d, cl)
-    local = base + np.outer(alpha, (up - base) / 4) + np.outer(trim, (tail - base) / 4)
-    return where, local / clmax_at
+    where, start, gain = physics.strip_lift(d)
+    return where, (start + np.outer(cl, gain)) / limit
 
 
 def place(y):
@@ -82,8 +63,7 @@ def study(d, n):
     weight, cruise, stall = d["mass_kg"] * physics.G, d["cruise_speed_ms"], n["stall_speed_ms"]
     nu = cruise * c / n["reynolds_cruise"]
     sound = cruise / n["mach"]
-    lift_low, lift_high = rules.max_lift_band(n["reynolds_stall"])
-    stalls = [stall / math.sqrt(lift_high), stall, stall / math.sqrt(lift_low)]
+    stalls = [stall * math.sqrt(n["cl_max"] / n[k]) for k in ("cl_max_high", "cl_max", "cl_max_low")]
     aim = max(1.6 * cruise, 2.5 * stall)
     if d["power.motor_kv"] is not None:  # go far enough to find the top speed
         extra = (n["drag_friction_n"] + n["drag_body_n"]) / cruise ** 2
@@ -122,9 +102,10 @@ def study(d, n):
 
     slow = min(max(rules.DEFAULTS["speed_ratio_min"] * stall, v[0]), v[-1])  # the referee's own margin above the stall
     s_power = [float(np.interp(slow, v, x)) for x in air]
-    where, _ = strips(d, 0, 0)
+    where = physics.strips(d, 0, 0)[0]
     local_chord = d["wing.root_chord_m"] + (d["wing.tip_chord_m"] - d["wing.root_chord_m"]) * where
-    tops = foil.top(np.outer(v, local_chord) / nu)
+    # The same limit as the stall speed uses, so the first strip reaches 100% at that speed.
+    tops = foil.top(np.outer(v, local_chord) / nu) * n["lift_factor"] * math.cos(math.radians(d["wing.sweep_deg"]))
     _, used = stall_map(d, tops, cl)
     # Where it starts: raise the lift, at the stall speed's own Reynolds numbers, until the first strip reaches its limit.
     more = np.linspace(0.3, 1.3, 201) * n["cl_max"]
@@ -148,7 +129,7 @@ def study(d, n):
         "map": {"span": where.tolist(), "used": used[keep].tolist(), "start": float(where[start]), "words": place(where[start]),
                 "outer_left_pct": 100 * (1 - outer), "first": climb[first].tolist(),
                 "wing": [d["wing.span_m"], d["wing.root_chord_m"], d["wing.tip_chord_m"], d["wing.sweep_deg"]]},
-        "airfoils": [curves(d["wing.airfoil"], stall * c / nu, "At the stall"), curves(d["wing.airfoil"], cruise * c / nu, "In cruise")],
+        "airfoils": [curves(d["wing.airfoil"], x * c / nu, title, n["camber_pct"]) for x, title in ((stall, "At the stall"), (cruise, "In cruise"))],
         "airfoil": d["wing.airfoil"], "tunnel": tunnel(d["wing.airfoil"], stall * c / nu, cruise * c / nu),
     }
 
@@ -187,23 +168,22 @@ def drive_train(d, v, drag, rho, slow, keep):
             "make": d["power.prop_make"], "notes": power.limits(d)[1]}
 
 
-def curves(name, re, title):
+def curves(name, re, title, camber):
     """Lift and drag of the airfoil up to its stall. Past that the model is wrong, so the curve stops."""
     cl, cd = physics.polar(name, re)
     top, bottom = int(np.argmax(cl)), int(np.argmin(cl[:25]))
-    low, high = rules.blend(rules.AIRFOIL_LIFT, re)
     pick = slice(bottom, top + 1)
     return {"title": title, "reynolds": float(re), "angle": physics.ALPHAS[pick].tolist(), "lift": cl[pick].tolist(), "drag": cd[pick].tolist(),
-            "top": [float(cl[top] * low), float(cl[top]), float(cl[top] * high)], "top_angle": float(physics.ALPHAS[top])}
+            "top": [float(cl[top] * x) for x in rules.airfoil_lift(name, camber, re)], "top_angle": float(physics.ALPHAS[top])}
 
 
 def tunnel(name, stall_re, cruise_re):
-    """What wind tunnel tests of this airfoil found, compared with the model. None if it is not one of the nine."""
-    found = TUNNEL.get(name)
-    if not found:
-        return None
-    lift, drag = found
-    return {"lift_pct": lift[stall_re >= TUNNEL_SPLIT], "drag_pct": drag[cruise_re >= TUNNEL_SPLIT]}
+    """What wind tunnel tests of this airfoil found, in % more or less than the model. None if it has not been compared."""
+    lift, drag = LIFT.get(name), DRAG.get(name)
+    side = [x >= rules.RE_LOW for x in (stall_re, cruise_re)]
+    lift = lift and lift[side[0]][1]
+    out = {"lift_pct": lift and round(100 * (lift - 1)), "drag_pct": drag and drag[side[1]]}
+    return out if any(x is not None for x in out.values()) else None
 
 
 def render(a):

@@ -1,0 +1,13 @@
+{
+ "source": "Neely, Bollech, Westrick and Graham, Experimental and Calculated Characteristics of Several NACA 44-Series Wings, NACA TN 1270, 1947, tables I and II (smooth front edge), https://ntrs.nasa.gov/citations/19930081871",
+ "note": "Bare wings, 15 ft span, in the Langley 19-foot pressure tunnel. Read from the page text of the scan, and read twice.",
+ "rows": [
+  {"root": "naca4416", "tip": "naca4412", "aspect_ratio": 8.04, "taper": 2.5, "washout_deg": 4.5, "reynolds": 4320000, "cl_max": 1.54},
+  {"root": "naca4420", "tip": "naca4412", "aspect_ratio": 10.05, "taper": 2.5, "washout_deg": 3.5, "reynolds": 3490000, "cl_max": 1.43},
+  {"root": "naca4424", "tip": "naca4412", "aspect_ratio": 12.06, "taper": 2.5, "washout_deg": 3.0, "reynolds": 2870000, "cl_max": 1.27},
+  {"root": "naca4424", "tip": "naca4412", "aspect_ratio": 8.04, "taper": 2.5, "washout_deg": 2.4, "reynolds": 4320000, "cl_max": 1.37},
+  {"root": "naca4415", "tip": "naca4412", "aspect_ratio": 8.03, "taper": 3.5, "washout_deg": 3.0, "reynolds": 4000000, "cl_max": 1.54},
+  {"root": "naca4418", "tip": "naca4412", "aspect_ratio": 10.04, "taper": 3.5, "washout_deg": 3.0, "reynolds": 4000000, "cl_max": 1.45},
+  {"root": "naca4422", "tip": "naca4412", "aspect_ratio": 12.06, "taper": 3.5, "washout_deg": 3.0, "reynolds": 4000000, "cl_max": 1.33}
+ ]
+}

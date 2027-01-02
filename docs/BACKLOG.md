@@ -160,7 +160,7 @@ Short sprints. Each one ends with something usable.
 - [ ] The Analyze page's ranges take a guessed weight as exact, and say so
 - [ ] With guesses a check runs up to five times the solver, so the page takes about twice as long. Moving the balance point could reuse the solver's answers
 
-## Sprint 25: from a chat to a label, and without one (0.21, this version)
+## Sprint 25: from a chat to a label, and without one (0.21, done)
 
 - [x] **Paste design**: a prompt to copy into the chat where an aircraft was planned, and a box for its answer. The page finds the design in the text
 - [x] Fields the solver does not know can be left out with one button. Before, they stopped the check with no way to remove them on the page
@@ -188,16 +188,23 @@ Short sprints. Each one ends with something usable.
 - [x] A Licences page with the text for everything the site serves: Pyodide, Python, CasADi (LGPL), the Python packages and the typeface
 - [x] The build stops if a package has no licence text, or if one is not on the page
 
+## Sprint 26: the stall (0.22, this version)
+
+- [x] 78 airfoils from all six volumes of the UIUC tests compared with the model, up from 8. The old low end above Re 125,000 (10% down) was too narrow: Avistar, BE50 and PT-40 are 13 to 16% down
+- [x] An airfoil that was in the tests uses its own result. The very cambered ones no longer widen the range for the others
+- [x] The lift of the whole wing comes from its own shape, strip by strip, with the tail's push included. The old rule, 90% of the airfoil's lift for every wing, was too hopeful for all nine wings we have a measurement for
+- [x] Seven bare wings from NACA TN 1270 added as evidence
+- [x] The label of every example is the same as before. On the same 510 random designs, the gust check now gives a certain answer for 173 instead of 111. Nearly all of the difference is designs that are now Dynamic for certain, because the best guess is lower. Designs that pass everything for certain stay about the same (18, before 19)
+
 ## Next: make the ranges narrower again, with evidence
 
-Which range costs the most? Of 505 random designs, 263 pass every check but thrust on the best guess, and 17 pass for certain. Halving the stall ranges makes that 40, the sideways ones 31, the pitch ones 22, and all of them 105. Random designs often sit near a line, so this ranks the ranges. It is not a pass rate.
+Which range costs the most now? Of the same 510 random designs, 173 pass every check but thrust on the best guess, and 18 pass for certain. Halving the pitch ranges makes that 29, the sideways ones 29, the stall ones 25, and all of them 75. Random designs often sit near a line, so this ranks the ranges. It is not a pass rate.
 
-- [ ] Stall: compare more wind tunnel airfoils, and give each measured one its own range. Two unusual airfoils (S1223 and USNPS-4) now set the low end for all of them at low speed
-
+- [ ] Stall: whole wings of model size. All we have are large ones and one drone
 - [ ] Why the Ultra Stick 120 is less stable than the formulas say: slowed air behind the body, or the assumed balance point
 - [ ] More measured aircraft, above all small ones with slim bodies
 - [ ] Trim (one aircraft so far) and induced drag
-- [ ] Rough or home-built wing surfaces
+- [ ] Rough or home-built wing surfaces: a field for it. A rough strip near the front edge cost 3% of the lift in the middle case and 20% in the worst (80 UIUC runs)
 
 ## Later
 

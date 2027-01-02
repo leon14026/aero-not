@@ -7,9 +7,12 @@ into labels. See docs/LABELS.md for what they mean and where they come from.
   range touches PASS and one other     -> "Possibly" that other label
   range touches CATASTROPHIC and more  -> CAN'T SAY, so a possible disaster is never hidden
 
-Bands marked MEASURED come from wind tunnel tests (docs/VALIDATION.md). Bands marked
+Bands marked MEASURED come from wind tunnel and flight tests (docs/VALIDATION.md, docs/WHOLE_AIRCRAFT.md). Bands marked
 ASSUMED are engineering judgement. Replacing those is in docs/BACKLOG.md.
 """
+import math
+
+from . import tunnel
 
 PASS, SLUGGISH, DYNAMIC, CATASTROPHIC, CANT = "PASS", "SLUGGISH", "DYNAMIC", "CATASTROPHIC", "CAN'T SAY"
 INF = float("inf")
@@ -70,12 +73,18 @@ def scales(lim, max_stall_speed=None, span=1.0):
 
 
 # --- Error bands: real value divided by model value ---
-# MEASURED: eight airfoils for lift, nine for drag. The model gets much worse at low Reynolds number.
 RE_LOW, RE_HIGH = 1.25e5, 1.5e5    # below the first use BELOW, above the second use ABOVE, blend between
-AIRFOIL_LIFT = {"below": (0.75, 1.06), "above": (0.90, 1.06)}
+# MEASURED: airfoil lift at the stall, in 74 airfoils (docs/VALIDATION.md). (low, best, high). The middle 95% of runs, rounded.
+AIRFOIL_LIFT = (0.84, 0.94, 1.05)
+# MEASURED on four airfoils only: with a lot of camber (the high-lift S1223 and E423, say) the model is far too hopeful when slow.
+HIGH_CAMBER = {"below": (0.65, 0.76, 0.93), "above": (0.75, 0.93, 1.05)}
+CAMBER_FROM, CAMBER_TO = 6.0, 8.0  # % of chord: ordinary up to the first, HIGH_CAMBER from the second, blend between
+# MEASURED: the same airfoil tested again, with another model or in another year, came out within this in 54 of 57 comparisons.
+AIRFOIL_REPEAT = 0.06
+# MEASURED on nine whole wings (docs/WHOLE_AIRCRAFT.md): real / worked out strip by strip, after the airfoil's own correction.
+WING_LIFT = (0.855, 0.95, 1.045)
+# MEASURED on nine airfoils. The model gets much worse at low Reynolds number.
 AIRFOIL_DRAG = {"below": (0.90, 1.45), "above": (0.95, 1.25)}
-WING_CLMAX_FACTOR = 0.9            # a finite wing stalls before its airfoil does (textbook)
-WING_LIFT = (0.90, 1.05)           # how far a real wing strays from that factor. Low end MEASURED (docs/WHOLE_AIRCRAFT.md), high end ASSUMED
 INDUCED_DRAG = (0.95, 1.10)        # ASSUMED
 BODY_DRAG = (0.80, 1.30)           # ASSUMED: the user's own drag area is rarely exact
 # Pitch stability lost to the body and the propeller, from NACA Report 711 (flight tests of 15 aircraft). MEASURED: see
@@ -124,9 +133,30 @@ def blend(band, reynolds):
     return tuple(a + (b - a) * t for a, b in zip(band["below"], band["above"]))
 
 
-def max_lift_band(reynolds):
-    low, high = blend(AIRFOIL_LIFT, reynolds)
-    return low * WING_LIFT[0], high * WING_LIFT[1]
+def mix(a, b, t):
+    """a at t = 0, b at t = 1."""
+    t = min(max(t, 0.0), 1.0)
+    return tuple(x + (y - x) * t for x, y in zip(a, b))
+
+
+def airfoil_lift(name, camber, reynolds):
+    """(low, best, high) of the airfoil's real maximum lift / the model's. An airfoil with its own wind tunnel tests uses those."""
+    usual = mix(AIRFOIL_LIFT, blend(HIGH_CAMBER, reynolds), (camber - CAMBER_FROM) / (CAMBER_TO - CAMBER_FROM))
+    if name not in tunnel.LIFT:
+        return usual
+    below, above, fastest = tunnel.LIFT[name]
+    own = [(min(low, best * (1 - AIRFOIL_REPEAT)), best, max(high, best * (1 + AIRFOIL_REPEAT))) if best else usual for low, best, high in (below, above)]
+    # Past its fastest test, go back to the usual range by twice that Reynolds number.
+    return mix(blend({"below": own[0], "above": own[1]}, reynolds), usual, math.log2(reynolds / fastest))
+
+
+def max_lift(name, camber, reynolds):
+    """(low, best, high) for a whole wing: real / solver. The airfoil's error and the wing's have nothing to do with each other,
+    so the two ranges add up as the root of the sum of their squares."""
+    foil = airfoil_lift(name, camber, reynolds)
+    best = foil[1] * WING_LIFT[1]
+    down, up = (math.hypot(foil[i] / foil[1] - 1, WING_LIFT[i] / WING_LIFT[1] - 1) for i in (0, 2))
+    return best * (1 - down), best, best * (1 + up)
 
 
 # --- Guessed weights: real / guess. docs/LABELS.md, "Guessed weights", has the evidence, which is thin. ---
