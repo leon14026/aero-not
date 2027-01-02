@@ -169,6 +169,9 @@ GUESSED_BALANCE = 0.05             # OURS: a guessed balance point may be this m
 
 # --- Where the physics is trusted. Outside this, every check says CAN'T SAY. ---
 RE_MIN, RE_MAX = 8.0e4, 6.0e6      # wing Reynolds number at stall speed / at cruise
+# Below this at the stall, the check carries a warning. In very still air (0.02% turbulence) one wing held its lift at Re 95,000 and
+# lost a third of it at 92,000 (Abtahi 1985, docs/WHOLE_AIRCRAFT.md). In an ordinary tunnel the same airfoil did not, so the range stays.
+RE_FRAGILE = 1.0e5
 MACH_MAX = 0.3
 ASPECT_RATIO_MIN = 4.0
 SWEEP_MAX_DEG = 25.0

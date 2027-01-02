@@ -50,23 +50,29 @@ def flown(r):
                                     n["static_margin_low_pct"], n["static_margin_pct"], n["static_margin_high_pct"]))
 
 
-def bare_wing(r):
-    """Highest lift coefficient of one bare wing from NACA TN 1270: (measured, solver alone, our low, best, high).
-    The same method as physics.analyse, with no tail and an airfoil that gets thinner from root to tip."""
-    span = 15 * 0.3048
-    root = 2 * span / r["aspect_ratio"] / (1 + 1 / r["taper"])
+def bare_wing(r, span=15 * 0.3048):
+    """Highest lift coefficient of one bare wing: (measured, solver alone, our low, best, high).
+    The same method as physics.analyse, with no tail and an airfoil that may get thinner from root to tip."""
+    taper = r.get("taper", 1)
+    root = 2 * span / r["aspect_ratio"] / (1 + 1 / taper)
     d = spec.parse({"mass_kg": 100, "cruise_speed_ms": 60, "cg_x_m": root / 4, "tail": {"span_m": 1, "chord_m": 0.3, "x_m": 4},
-                    "wing": {"span_m": span, "root_chord_m": root, "tip_chord_m": root / r["taper"], "airfoil": r["root"], "washout_deg": r["washout_deg"]}})
+                    "wing": {"span_m": span, "root_chord_m": root, "tip_chord_m": root / taper, "airfoil": r["root"], "washout_deg": r.get("washout_deg", 0)}})
     where, zero = physics.strips(d, 0, 0)
     rise = (physics.strips(d, 4, 0)[1] - zero) / 4
-    chord = root * (1 - (1 - 1 / r["taper"]) * where)
+    chord = root * (1 - (1 - 1 / taper) * where)
     area = chord * np.diff((1 - np.cos(np.linspace(0, np.pi, len(where) + 1))) / 2)
     whole = [float((x * area).sum() / area.sum()) for x in (zero, rise)]
-    ends = [physics.clmax_2d(r[k], r["reynolds"] * c * r["aspect_ratio"] / span) for k, c in (("root", root), ("tip", root / r["taper"]))]
+    ends = [physics.clmax_2d(r[k], r["reynolds"] * c * r["aspect_ratio"] / span) for k, c in (("root", root), ("tip", root / taper))]
     limit = ends[0] + (ends[1] - ends[0]) * where
-    low, best, high = rules.max_lift(r["root"], 4.0, r["reynolds"])
+    low, best, high = rules.max_lift(r["root"], 100 * float(physics.airfoil(r["root"]).max_camber()), r["reynolds"])
     top = [physics.first_stall(zero - rise * whole[0] / whole[1], rise / whole[1], limit * x) for x in (1.0, best)]
     return r["cl_max"], top[0], top[1] * low / best, top[1], top[1] * high / best
+
+
+def small_wings(data, rows="rows"):
+    """The same for the model-size wings of docs/abtahi1985.json: [(row, result)]"""
+    of = data["collapsed"]["rows"] if rows == "collapsed" else data["rows"]
+    return [(r, bare_wing(r | {"root": data["airfoil"], "tip": data["airfoil"]}, r["aspect_ratio"] * data["chord_m"])) for r in of]
 
 
 def compare(a):
@@ -127,14 +133,14 @@ def tunnel(height):
     return -math.radians(sideways.body_dihedral(4, height * 6, 6, 36))
 
 
-def report(aircraft, naca, sides, wings):
+def report(aircraft, naca, sides, wings, small):
     flights = [(r["aircraft"], flown(r)) for r in naca["rows"]]
     miss = [f[5] - f[0] for _, f in flights]
     found = {a["name"]: compare(a) for a in aircraft}
     span = lambda a, b, k: f"{a:.{k}f}" if f"{a:.{k}f}" == f"{b:.{k}f}" else f"{a:.{k}f} to {b:.{k}f}"
     out = ["# Checked against whole aircraft", "",
            "Written by `scripts/measure_aircraft.py` from `aircraft.json`. The airfoil tests are in [VALIDATION.md](VALIDATION.md).", "",
-           "Pitch stability is checked against thirteen aircraft, the highest lift against two aircraft and seven bare wings, and the rest against two or three. Only the Ultra Stick and the half-scale Pioneer are the size Aeronaut is for. "
+           "Pitch stability is checked against thirteen aircraft, the highest lift against two aircraft and eleven bare wings, and the rest against two or three. Only the Ultra Stick, the half-scale Pioneer and four of the bare wings are the size Aeronaut is for. "
            "So these ranges have evidence behind them, but for small aircraft they are not proven.", ""]
     for key, (title, k) in NAMES.items():
         out += [f"## {title}", "", "| Aircraft | Measured | Solver alone | Aeronaut's best guess | Aeronaut's range |", "|---|---|---|---|---|"]
@@ -164,6 +170,20 @@ def report(aircraft, naca, sides, wings):
             thin, thick = ([m / best for r, (m, _, _, best, _) in rows if (int(r["root"][-2:]) > 20) == fat] for fat in (False, True))
             out += ["", f"The best guess is {100 * statistics.mean(thin) - 100:+.0f}% out on average for roots up to 20% thick, and {100 * statistics.mean(thick) - 100:+.0f}% for thicker ones, "
                     "where the airfoil model gives too much lift. Few small aircraft have a wing that thick. These wings and the two aircraft set the range, so they show that it fits, not that it is proven.", ""]
+            rows, lost = small_wings(small), small_wings(small, "collapsed")
+            ratio = [m / best for _, (m, _, _, best, _) in rows]
+            out += ["### Four model-size wings", "",
+                    "Plain rectangular wings with a 127 mm chord and the FX 63-137 airfoil, tested at Virginia Tech in 1985. They were **not** used to set any range, so this is an independent check. "
+                    "The measured figures are read off printed graphs, to about 0.02.", "",
+                    "| Aspect ratio | Reynolds number | Measured | Solver alone | Best guess | Range | Measured / best guess |", "|---|---|---|---|---|---|---|"]
+            out += [f"| {r['aspect_ratio']} | {r['reynolds']:,} | {m:.2f} | {solver:.2f} | {best:.2f} | {span(low, high, 2)} | {m / best:.2f} |"
+                    for r, (m, solver, low, best, high) in sorted(rows, key=lambda x: (x[0]["aspect_ratio"], x[0]["reynolds"]))]
+            inside = sum(low <= m <= high for _, (m, _, low, _, high) in rows)
+            out += ["", f"{inside} of {len(rows)} results are inside the range. The real wings had {100 * min(ratio) - 100:.0f} to {100 * max(ratio) - 100:.0f}% more lift than the best guess, so it errs on the careful side here. "
+                    "It is one airfoil, so the best guess stays where it is. The thesis also has a summary graph, drawn about 7% higher than its own points. We used the points.", "",
+                    f"**Where it fails.** At Reynolds numbers of {lost[0][0]['reynolds']:,} and {lost[1][0]['reynolds']:,}, the wing of aspect ratio {lost[0][0]['aspect_ratio']} only reached {lost[0][1][0]:.2f}. "
+                    f"Aeronaut's range starts at {lost[0][1][2]:.2f}. At 95,000 the same wing reached 1.55. The air stops following the wing's upper surface all at once. The tunnel's air was very still, which makes this more likely: "
+                    "at the University of Illinois the same airfoil kept its lift at 80,000 and 90,000. So the range is unchanged, and a design that stalls below 100,000 gets a warning instead.", ""]
         if key == "yaw_stiffness_per_rad":
             out += ["### Small surfaces in wind tunnels", "",
                     "Lift gained per degree by a plain rectangular surface the shape of a tail or fin.", "",
@@ -224,6 +244,8 @@ def report(aircraft, naca, sides, wings):
             "[NACA Report 711](https://ntrs.nasa.gov/citations/19930091789), 1941. Equation 1, table I, figures 3, 7, 8 and 12.",
             "- Seven bare wings: R. Neely, T. Bollech, G. Westrick and R. Graham, *Experimental and Calculated Characteristics of Several NACA 44-Series Wings With "
             "Aspect Ratios of 8, 10, and 12 and Taper Ratios of 2.5 and 3.5*, [NACA TN 1270](https://ntrs.nasa.gov/citations/19930081871), 1947. Tables I and II, smooth front edge.",
+            "- Four model-size wings: A. Abtahi, *Aspect Ratio Effects on Wings at Low Reynolds Numbers*, [Virginia Tech](http://hdl.handle.net/10919/52330), 1985. "
+            "Figures 4.2, 4.6b and 4.12 to 4.16.",
             "- Ultra Stick 120, lift and pitch: G. Hoe, D. B. Owens and C. Denham, *Forced Oscillation Wind Tunnel Testing for FASER Flight Research Aircraft*, "
             "[NASA](https://ntrs.nasa.gov/citations/20120014506), 2012. Figures 6 and 7.",
             "- Ultra Stick 120, the rest: NASA Langley tunnel tests of the University of Minnesota's FASER aircraft. Geometry and values as collected by the "
@@ -266,6 +288,7 @@ if __name__ == "__main__":
     naca = json.loads((ROOT / "docs/naca711.json").read_text(encoding="utf-8"))
     sides = json.loads((ROOT / "docs/sideways.json").read_text(encoding="utf-8"))
     wings = json.loads((ROOT / "docs/naca1270.json").read_text(encoding="utf-8"))
-    text = report(aircraft, naca, sides, wings)
+    small = json.loads((ROOT / "docs/abtahi1985.json").read_text(encoding="utf-8"))
+    text = report(aircraft, naca, sides, wings, small)
     (ROOT / "docs/WHOLE_AIRCRAFT.md").write_text(text, encoding="utf-8")
     print(text)

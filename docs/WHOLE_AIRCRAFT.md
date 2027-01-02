@@ -2,7 +2,7 @@
 
 Written by `scripts/measure_aircraft.py` from `aircraft.json`. The airfoil tests are in [VALIDATION.md](VALIDATION.md).
 
-Pitch stability is checked against thirteen aircraft, the highest lift against two aircraft and seven bare wings, and the rest against two or three. Only the Ultra Stick and the half-scale Pioneer are the size Aeronaut is for. So these ranges have evidence behind them, but for small aircraft they are not proven.
+Pitch stability is checked against thirteen aircraft, the highest lift against two aircraft and eleven bare wings, and the rest against two or three. Only the Ultra Stick, the half-scale Pioneer and four of the bare wings are the size Aeronaut is for. So these ranges have evidence behind them, but for small aircraft they are not proven.
 
 ## Pitch stability (static margin, % of chord)
 
@@ -84,6 +84,38 @@ Large, smooth wings that get thinner towards the tip, at Reynolds numbers of 3 t
 
 The best guess is -2% out on average for roots up to 20% thick, and -11% for thicker ones, where the airfoil model gives too much lift. Few small aircraft have a wing that thick. These wings and the two aircraft set the range, so they show that it fits, not that it is proven.
 
+### Four model-size wings
+
+Plain rectangular wings with a 127 mm chord and the FX 63-137 airfoil, tested at Virginia Tech in 1985. They were **not** used to set any range, so this is an independent check. The measured figures are read off printed graphs, to about 0.02.
+
+| Aspect ratio | Reynolds number | Measured | Solver alone | Best guess | Range | Measured / best guess |
+|---|---|---|---|---|---|---|
+| 4 | 80,000 | 1.38 | 1.48 | 1.35 | 1.19 to 1.51 | 1.02 |
+| 4 | 100,000 | 1.42 | 1.48 | 1.35 | 1.19 to 1.51 | 1.05 |
+| 4 | 150,000 | 1.46 | 1.45 | 1.36 | 1.20 to 1.51 | 1.08 |
+| 4 | 200,000 | 1.44 | 1.44 | 1.36 | 1.20 to 1.51 | 1.06 |
+| 4 | 250,000 | 1.44 | 1.45 | 1.36 | 1.20 to 1.52 | 1.06 |
+| 4 | 300,000 | 1.43 | 1.46 | 1.37 | 1.21 to 1.53 | 1.04 |
+| 6 | 100,000 | 1.48 | 1.52 | 1.38 | 1.22 to 1.55 | 1.07 |
+| 6 | 150,000 | 1.51 | 1.48 | 1.39 | 1.23 to 1.55 | 1.09 |
+| 6 | 200,000 | 1.49 | 1.48 | 1.39 | 1.23 to 1.55 | 1.07 |
+| 6 | 250,000 | 1.50 | 1.49 | 1.40 | 1.23 to 1.56 | 1.07 |
+| 6 | 300,000 | 1.50 | 1.50 | 1.41 | 1.24 to 1.57 | 1.07 |
+| 8 | 100,000 | 1.45 | 1.55 | 1.41 | 1.25 to 1.57 | 1.03 |
+| 8 | 150,000 | 1.53 | 1.51 | 1.42 | 1.25 to 1.58 | 1.08 |
+| 8 | 200,000 | 1.53 | 1.51 | 1.42 | 1.25 to 1.58 | 1.08 |
+| 8 | 250,000 | 1.50 | 1.52 | 1.42 | 1.26 to 1.59 | 1.05 |
+| 8 | 300,000 | 1.47 | 1.53 | 1.43 | 1.27 to 1.60 | 1.03 |
+| 10 | 95,000 | 1.55 | 1.57 | 1.43 | 1.26 to 1.60 | 1.08 |
+| 10 | 100,000 | 1.47 | 1.57 | 1.43 | 1.26 to 1.60 | 1.03 |
+| 10 | 150,000 | 1.54 | 1.53 | 1.44 | 1.27 to 1.60 | 1.07 |
+| 10 | 200,000 | 1.53 | 1.53 | 1.44 | 1.27 to 1.60 | 1.07 |
+| 10 | 250,000 | 1.51 | 1.54 | 1.44 | 1.27 to 1.61 | 1.05 |
+
+21 of 21 results are inside the range. The real wings had 2 to 9% more lift than the best guess, so it errs on the careful side here. It is one airfoil, so the best guess stays where it is. The thesis also has a summary graph, drawn about 7% higher than its own points. We used the points.
+
+**Where it fails.** At Reynolds numbers of 90,000 and 92,000, the wing of aspect ratio 10 only reached 1.01. Aeronaut's range starts at 1.26. At 95,000 the same wing reached 1.55. The air stops following the wing's upper surface all at once. The tunnel's air was very still, which makes this more likely: at the University of Illinois the same airfoil kept its lift at 80,000 and 90,000. So the range is unchanged, and a design that stalls below 100,000 gets a warning instead.
+
 ## Lift gained with angle, per radian
 
 | Aircraft | Measured | Solver alone | Aeronaut's best guess | Aeronaut's range |
@@ -160,6 +192,7 @@ On the Navion, with the tail set 5 degrees nose down, the measured nose-up push 
 - Navion: J. Shivers, M. Fink and G. Ware, *Full-Scale Wind-Tunnel Investigation of the Static Longitudinal and Lateral Characteristics of a Light Single-Engine Low-Wing Airplane*, [NASA TN D-5857](https://ntrs.nasa.gov/citations/19700022370), 1970. Figures 2, 5, 23 and 25.
 - Body and propeller formulas, and nine aircraft in flight: R. Gilruth and M. White, *Analysis and Prediction of Longitudinal Stability of Airplanes*, [NACA Report 711](https://ntrs.nasa.gov/citations/19930091789), 1941. Equation 1, table I, figures 3, 7, 8 and 12.
 - Seven bare wings: R. Neely, T. Bollech, G. Westrick and R. Graham, *Experimental and Calculated Characteristics of Several NACA 44-Series Wings With Aspect Ratios of 8, 10, and 12 and Taper Ratios of 2.5 and 3.5*, [NACA TN 1270](https://ntrs.nasa.gov/citations/19930081871), 1947. Tables I and II, smooth front edge.
+- Four model-size wings: A. Abtahi, *Aspect Ratio Effects on Wings at Low Reynolds Numbers*, [Virginia Tech](http://hdl.handle.net/10919/52330), 1985. Figures 4.2, 4.6b and 4.12 to 4.16.
 - Ultra Stick 120, lift and pitch: G. Hoe, D. B. Owens and C. Denham, *Forced Oscillation Wind Tunnel Testing for FASER Flight Research Aircraft*, [NASA](https://ntrs.nasa.gov/citations/20120014506), 2012. Figures 6 and 7.
 - Ultra Stick 120, the rest: NASA Langley tunnel tests of the University of Minnesota's FASER aircraft. Geometry and values as collected by the [da3Dalus](https://github.com/szymansk/da3dalus) project (Apache-2.0).
 - Half-scale Pioneer: P. Koch, *Flight Testing of a Half-Scale Remotely Piloted Vehicle*, Naval Postgraduate School, 1992, [AD-A248568](https://archive.org/details/DTIC_ADA248568), for the neutral point; and [*Initial flight test of half-scale unmanned air vehicle*](https://calhoun.nps.edu/server/api/core/bitstreams/10501964-bda0-427d-99c7-5566054c09f4/content), table 1, for the shape.

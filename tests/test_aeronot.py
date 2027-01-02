@@ -227,6 +227,28 @@ def test_the_highest_lift_of_a_whole_wing_matches_naca_tests(wing):
     assert measured < solver  # so the best guess has to be below what the solver says
 
 
+SMALL_WINGS = json.loads((ROOT / "docs/abtahi1985.json").read_text(encoding="utf-8"))
+
+
+def test_model_size_wings_that_were_not_used_to_set_the_range_fall_inside_it():
+    rows = measure_aircraft.small_wings(SMALL_WINGS)
+    assert len(rows) == 21 and {r["aspect_ratio"] for r, _ in rows} == {4, 6, 8, 10}
+    for _, (measured, _, low, best, high) in rows:
+        assert low <= measured <= high and best == pytest.approx(measured, rel=0.1)
+    of = lambda ar: next(x for r, x in rows if r["aspect_ratio"] == ar and r["reynolds"] == 200_000)
+    assert of(10)[3] / of(4)[3] == pytest.approx(of(10)[0] / of(4)[0], abs=0.02)  # a long wing holds more lift, by the right amount
+
+
+def test_a_very_small_slow_wing_gets_a_warning():
+    """Below Re 95,000 one real wing lost a third of its lift at once. The range misses that, so the check has to say it."""
+    for _, (measured, _, low, _, _) in measure_aircraft.small_wings(SMALL_WINGS, "collapsed"):
+        assert measured < low
+    note = lambda d: next(c["note"] for c in referee.check(d)["checks"] if c["key"] == "speed_ratio")
+    small = design(mass_kg=0.9, wing__span_m=1.3, wing__root_chord_m=0.17, wing__tip_chord_m=0.17, cruise_speed_ms=15)
+    assert rules.RE_MIN < physics.analyse(small)["reynolds_stall"] < rules.RE_FRAGILE
+    assert "lost a third of its lift" in note(small) and note(design()) == ""
+
+
 def test_the_first_strip_to_stall_matches_the_lifting_line():
     """Prandtl's theory for an untwisted wing: the wing gives out when its hardest working place does."""
     d = spec.parse(TRAINER) | {"wing.root_chord_m": 0.24, "wing.tip_chord_m": 0.24, "wing.dihedral_deg": 0.0}
@@ -492,7 +514,7 @@ def test_neutral_point_is_where_the_margin_runs_out():
 
 
 def test_the_whole_aircraft_page_is_up_to_date():
-    assert (ROOT / "docs/WHOLE_AIRCRAFT.md").read_text(encoding="utf-8") == measure_aircraft.report(AIRCRAFT, NACA, SIDEWAYS, WINGS)
+    assert (ROOT / "docs/WHOLE_AIRCRAFT.md").read_text(encoding="utf-8") == measure_aircraft.report(AIRCRAFT, NACA, SIDEWAYS, WINGS, SMALL_WINGS)
 
 
 def test_the_fin_stands_on_the_tail_unless_the_tail_is_on_the_fin():
