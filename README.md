@@ -20,7 +20,11 @@ Aerodynamic models give a confident number even where they are wrong. So every c
 
 Live page: https://leon14026.github.io/aero-not/. Fill in the form, or load an example. The solver runs on your own device, with no account, no install and no graphics card. The first visit downloads about 48 MB, and your browser keeps it until the solver itself changes.
 
+No AI is involved: the page does the whole check by itself, and **What to do next** under the label says what to fill in and which way to change the design.
+
 **Save** gives you a design file that a Claude chat can read, and **Open** reads one back.
+
+**Paste design** brings in an aircraft you planned in a chat. Copy the prompt into that chat, then paste its answer on the page. The chat only fills in the form.
 
 ## Fly it
 

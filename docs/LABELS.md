@@ -136,6 +136,14 @@ Mark a part's weight as a guess and every range gets wider, so the label can cha
 
 These estimates were made by people with a method. A guess from memory may be worse, so weigh the heavy parts and the ones far from the balance point first.
 
+## What to do next
+
+It decides no label. It follows fixed rules (`aeronot/advice.py`):
+
+- **What to fill in.** Only details that turn on a check, or that help one that does not pass for certain. If weights are guessed, it names the part that moves the balance point most.
+- **Which way to change the design.** One line for each check that does not pass for certain. It gives a direction and not a result, because a change that helps one check can hurt another. A test makes every change it can name on five of the examples, and checks that the number moves the right way.
+- **When nothing is left to fill in,** it says so: the rest of the range is the model's own error.
+
 ## Analyze
 
 It decides no label. Drag uses the same parts and ranges as the thrust check. The stall map uses the critical section method: the stall starts where a strip's lift first reaches what its airfoil can hold at that strip's own Reynolds number. Its lift spread is within 5% of Prandtl's lifting line out to 80% of the half span. Nearer the tip it gives less lift than that theory, so read the outer wing's margin as a rough figure. It leaves out the body, the propeller's wash and sweep's sideways flow. "Too close to the stall" means under 1.3 times the stall speed, the referee's own line.

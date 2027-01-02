@@ -1,3 +1,4 @@
+import { findDesign } from "./paste.js";
 import { slicePanel } from "./slice.js";
 import { BANDS, FLOW, createView } from "./view.js";
 
@@ -8,7 +9,7 @@ const make = (tag, props = {}, ...kids) => {
   return e;
 };
 const css = (v) => (v === "CAN'T SAY" ? "CANT" : v);
-const tidy = (t) => t.replace("'", "’");
+const tidy = (t) => t.replaceAll("'", "’");
 const num = (x) => (x === null ? "n/a" : Math.abs(x) >= 1000 ? Math.round(x).toLocaleString("en") : String(Number(x.toPrecision(3))));
 const STORE = "aeronaut.design";
 
@@ -243,10 +244,14 @@ function show(answer) {
   const why = r.outside_model.length ? "This design is outside what the model covers, so no check can be trusted."
     : r.verdict === "PASS" ? r.meaning
     : `${tidy(r.meaning)} Because of: ${list1((c) => c.verdict === r.verdict && c.certain === r.certain)}.`;
-  box.append(make("div", { className: "headline" }, make("h2", { className: css(r.verdict), textContent: tidy(r.words) }), make("p", { textContent: why })));
+  const other = r.guess && r.guess.exact && r.guess.if_exact !== r.words;
+  box.append(make("div", { className: "headline" }, make("h2", { className: css(r.verdict), textContent: tidy(r.words) }), make("p", { textContent: why }),
+    ...(other ? [make("p", { className: "guessed exact" }, "If your guessed weights turn out right: ", make("strong", { textContent: tidy(r.guess.if_exact) }), ". The label above allows for them being off.")] : [])));
   if (r.outside_model.length) box.append(make("ul", { className: "reasons" }, ...r.outside_model.map((t) => make("li", { textContent: t }))));
   for (const c of r.checks) box.append(row(c));
-  if (r.guess) box.append(make("p", { className: "guessed", textContent: tidy(r.guess.text) }));
+  if (r.guess) box.append(make("p", { className: "guessed", textContent: tidy(r.guess.text + (other ? "" : " " + r.guess.exact)) }));
+  const todo = nextSteps(r.next);
+  if (todo) box.append(todo);
   box.append(make("p", { className: "key", textContent: "Each bar is the likely range, with a tick at the best guess. The shaded zone is where it passes. Ranges for airfoil lift and drag come from wind tunnel tests, and those for pitch and sideways stability from whole aircraft; the rest are engineering estimates." }));
 
   box.append(airBox);
@@ -286,6 +291,12 @@ function show(answer) {
     out.scrollIntoView({ block: "nearest" });
   });
   box.append(make("div", { className: "buttons" }, stress, save), out);
+}
+
+function nextSteps({ fill, change, own }) {
+  const lists = [["To make the answer firmer", fill.length ? fill : own ? [own] : []], ["To move it away from its limits, try one of these. It is checked again as you type", change]].filter(([, rows]) => rows.length);
+  return lists.length ? make("section", { className: "next" }, make("h3", { textContent: "What to do next" }),
+    ...lists.flatMap(([title, rows]) => [make("h4", { textContent: title }), make("ul", {}, ...rows.map((t) => make("li", { textContent: tidy(t) })))])) : null;
 }
 
 // --- The airflow pictures. Asked for after each check, so the label never waits for them. ---
@@ -340,7 +351,7 @@ function paint(next, checked = true) {
 document.querySelectorAll("[data-load]").forEach((b) => b.addEventListener("click", () => { colour = b.dataset.load; paint(loads, !!last); }));
 
 function showProblems(box, { problems, questions }) {
-  const other = [];
+  const other = [], all = problems;
   const mark = (k, text) => {
     const f = inputs[k];
     if (!f) return other.push(text);
@@ -364,6 +375,20 @@ function showProblems(box, { problems, questions }) {
   box.append(make("div", { className: "headline" }, make("h2", { textContent: "Not checked yet" }),
     make("p", { textContent: listed.length ? "The parts list is not finished. Look for the red note under it." : n ? `${n} ${n === 1 ? "field needs" : "fields need"} your attention. Look for the red notes in the form.` : "The design needs a fix first." })));
   if (other.length) box.append(make("ul", { className: "reasons" }, ...other.map((t) => make("li", { textContent: t }))));
+  // The form has no place for these, so without this button they could not be removed.
+  const strange = all.map((p) => ({ field: /^Unknown field '(.+?)'\./.exec(p)?.[1], guess: /^Unknown field '(.+?)' in 'assumed'/.exec(p)?.[1], part: /^Part '.*' has an unknown field '(.+)'\.$/.exec(p)?.[1] }))
+    .filter((x) => x.field || x.guess || x.part);
+  if (!strange.length) return;
+  const drop = make("button", { type: "button", textContent: "Leave out what Aeronaut does not know" });
+  drop.addEventListener("click", () => {
+    for (const { field, guess, part } of strange) {
+      if (field) delete extras[field];
+      if (guess) extras.assumed = extras.assumed.filter((k) => k !== guess);
+      if (part) for (const x of parts) delete x[part];
+    }
+    changed();
+  });
+  box.append(make("div", { className: "buttons" }, drop));
 }
 
 const NS = "http://www.w3.org/2000/svg";
@@ -496,6 +521,26 @@ $("file").addEventListener("change", async () => {
   if (!f) return;
   try { load(JSON.parse(await f.text())); toast(`Opened ${f.name}`); } catch { toast(`${f.name} is not a design file. Open a .json file saved from here or from a Claude chat.`); }
 });
+$("paste").addEventListener("click", async () => {
+  $("answerError").textContent = "";
+  $("chat").showModal();
+  if (!$("request").textContent) $("request").textContent = await (await fetch("request.txt")).text();
+});
+$("copyRequest").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText($("request").textContent); toast("Prompt copied. Paste it into the chat."); $("copyRequest").textContent = "Copied. Copy again"; }
+  catch { $("requestBox").open = true; getSelection().selectAllChildren($("request")); $("answerError").textContent = "The browser did not allow copying. The prompt is selected above: copy it yourself."; }
+});
+$("useAnswer").addEventListener("click", () => {
+  const text = $("answer").value, found = findDesign(text, decode);
+  $("answerError").textContent = found ? "" : !text.trim() ? "Paste the chat’s answer first." : text.includes("NUMBER") ? "That is the prompt itself. Send it to the chat, then paste what the chat answers."
+    : "There is no design in that text that can be read. It should have a block that starts with { and ends with }. Ask the chat to send the JSON again.";
+  if (!found) return;
+  load(found);
+  $("answer").value = "";
+  $("chat").close();
+  toast(`Opened ${$("name").value || "the design"}`);
+});
+$("closeChat").addEventListener("click", () => $("chat").close());
 $("save").addEventListener("click", () => download(slug() + ".json", file()));
 for (const page of ["fly", "analyze", "compare"]) $(page).addEventListener("click", () => { location.href = `${page}.html#design=` + encode(JSON.stringify(nested())); });
 $("share").addEventListener("click", async () => {

@@ -4,7 +4,7 @@ import json
 import math
 from importlib.metadata import version
 
-from . import __version__, balance, physics, power, rules, sideways
+from . import __version__, advice, balance, physics, power, rules, sideways
 
 from .rules import CANT, CATASTROPHIC, DYNAMIC, PASS, SLUGGISH
 
@@ -72,13 +72,6 @@ def envelope(d, n):
     return out
 
 
-def stability_note(n):
-    """Which details would narrow the pitch stability range."""
-    missing = [text for key, text in (("body_loss_pct", "the length and the body's depth and width"),
-                                      ("prop_loss_pct", "the propeller (motor block)")) if n[key] is None]
-    return f"The pitch stability range is wider because these are missing: {' and '.join(missing)}." if missing else ""
-
-
 def measure(d):
     """Every check's range for one design with exact weights, and the numbers behind them. No labels yet."""
     n = physics.analyse(d)
@@ -101,8 +94,7 @@ def measure(d):
     add("gust", f"Lift left in a {lim['gust_ms']:g} m/s upward gust", "x",
         g * lift_low, g, g * lift_high)
     sm = n["static_margin_pct"]
-    add("stability", "Pitch stability (static margin)", "% chord", n["static_margin_low_pct"], sm, n["static_margin_high_pct"],
-        note=stability_note(n))
+    add("stability", "Pitch stability (static margin)", "% chord", n["static_margin_low_pct"], sm, n["static_margin_high_pct"])
     t = n["tail_trim_deg"]
     add("trim", "Tail angle change to fly level", "deg", t - rules.TRIM_BAND_DEG, t, t + rules.TRIM_BAND_DEG,
         note="" if n["drag_n"] == n["drag_n"] else  # NaN: no steady flight to work out drag for
@@ -117,8 +109,7 @@ def measure(d):
                                + n["drag_body_n"] * rules.BODY_DRAG[i] for i in (0, 1))
         add("thrust", "Thrust vs cruise drag", "x", push[0] / drag_high if known else 0.0, ratio,
             push[2] / drag_low,
-            note=(f"Full throttle gives about {push[1]:.3g} N at this speed, likely {push[0]:.3g} to {push[2]:.3g}." if motor else "")
-            + ("" if known else (" " if motor else "") + "Fuselage drag was not given, so this check cannot pass."))
+            note=f"Full throttle gives about {push[1]:.3g} N at this speed, likely {push[0]:.3g} to {push[2]:.3g}." if motor else "")
 
     move = physics.motion(d, n)
     if move:
@@ -134,8 +125,7 @@ def measure(d):
     if side:
         add("weave", "How well weaving from side to side dies out (damping)", "", *side["weave"])
         add("spiral", "How fast a small bank grows by itself", "% per second", *side["spiral"],
-            note=" ".join(([] if side["spiral"][0] >= 0 else ["Below zero, the wings level themselves."])
-                          + ([] if d["wing.position"] else ["Say whether the wing sits high, in the middle or low on the body to make this more accurate."])))
+            note="" if side["spiral"][0] >= 0 else "Below zero, the wings level themselves.")
     return {"checks": checks, "numbers": n, "limits": lim, "motion": move, "straighten": yaw, "sideways": side}
 
 
@@ -180,14 +170,9 @@ def about_guesses(d, cases, words_now, words_exact, trusted):
                  (("mass_kg", "the total mass", kg + " kg"), ("cg_x_m", "the balance point", cg + " m")) if ends[key][0] < ends[key][1]]
         text = f"Guessed: {', and '.join(moved)}."
     text += " The ranges allow for that."
-    one = len(marked or moved) == 1
-    if trusted:
-        told = "the guess was" if one else "the guesses were"
-        text += f" If {told} exactly right, the label would be {words_exact if words_now != words_exact else 'the same'}."
-        if len(marked) > 1 and words_now != words_exact:
-            first = max(marked, key=lambda p: p["mass_kg"] * abs(p["x_m"] - d["cg_x_m"]))
-            text += f" Weigh this one first, because it moves the balance most: {first['name']}."
-    return {"parts": [p["name"] for p in marked], "if_exact": words_exact, "text": text, **ends}
+    told = "the guess was" if len(marked or moved) == 1 else "the guesses were"
+    exact = f"If {told} exactly right, the label would be {words_exact if words_now != words_exact else 'the same'}." if trusted else ""
+    return {"parts": [p["name"] for p in marked], "if_exact": words_exact, "text": text, "exact": exact, **ends}
 
 
 def check(d):
@@ -206,7 +191,7 @@ def check(d):
         guess = about_guesses(d, cases, words(verdict, certain), exact, not reasons)
     result = {"name": d["name"], "verdict": verdict, "certain": certain, "words": words(verdict, certain),
               "meaning": MEANING[verdict] if certain else POSSIBLY[verdict], "checks": checks, "outside_model": reasons, "numbers": n,
-              "balance": balance.study(d, n, lim), "guess": guess, "assumed": d["assumed"], "defaults": d["defaults"],
+              "balance": balance.study(d, n, lim), "guess": guess, "next": advice.study(d, n, checks, guess, not reasons), "assumed": d["assumed"], "defaults": d["defaults"],
               "drag_known": d["extra_drag_area_m2"] is not None, "not_checked": ([] if yaw else ["whether it straightens, weaves or spirals after a sideways push (give the fin's size, the body's depth and the length to check it)"])
               + ([] if move else ["how the nose moves after a bump (give the aircraft's length to check it)"]) + NOT_CHECKED,
               # A plane that is not stable drifts off afterwards, so a neat settling curve would mislead.

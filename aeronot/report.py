@@ -37,6 +37,15 @@ def _balance(b):
     return out + [""]
 
 
+def _next(a):
+    """What to do next, as lines."""
+    out = []
+    for title, rows in (("To make the answer firmer:", a["fill"] or ([a["own"]] if a["own"] else [])), ("To move it away from its limits, try one and check again:", a["change"])):
+        if rows:
+            out += [title, "", *(f"- {x}" for x in rows), ""]
+    return ["## What to do next", "", *out] if out else []
+
+
 def render(r):
     n = r["numbers"]
     out = [f"# {r['name']}: {r['words']}", "", r["meaning"], ""]
@@ -50,7 +59,8 @@ def render(r):
                    f"| {_limit(c)} | {c['words']} |")
     out += [f"\nNote: {c['note']}" for c in r["checks"] if c["note"]]
     if r["guess"]:
-        out.append(f"\n{r['guess']['text']}")
+        out.append(f"\n{r['guess']['text']} {r['guess']['exact']}".rstrip())
+    out += ["", *_next(r["next"])][:-1]
     drag = "" if r["drag_known"] else " (wing and tail only, no fuselage)"
     out += ["", "## Key numbers", "",
             f"- Stall speed: {_n(n['stall_speed_ms'])} m/s",

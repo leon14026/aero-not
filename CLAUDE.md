@@ -26,6 +26,7 @@ Rules for this job:
 - Always mention guessed inputs, and what was not checked if they are close to building or flying.
 - This is for early design. It is not a flight clearance.
 - The user can see a design in 3D by opening its file on the web page (the Open button). Send them the file if they want that.
+- If they planned the aircraft in another chat, they can bring it in without you: **Paste design** on the web page has a prompt for that chat (`web/request.txt`).
 - Commit a design file only if the user asks to keep it.
 
 ### Handing a design to 3D modelling
@@ -52,6 +53,8 @@ Rules for this job:
 - `balance.py` adds up a parts list and finds where the balance point may sit. It decides no label, but it makes the cases for guessed weights that `referee.check` uses to widen the ranges.
 - `analysis.py` does the Analyze page (`web/analyze.html`): speed sweep, stall map and airfoil curves. It decides no label, and its cruise drag must match `physics.analyse`.
 - `power.py` is the motor, propeller and battery. Its formula and ranges come from docs/PROPULSION.md: the UIUC propeller tables behind it state no reuse terms, so never commit them.
+- `advice.py` writes "What to do next" by fixed rules. It decides no label, gives directions and never results, and its test must run every change it can name.
+- `web/request.txt` is the prompt for other chats, and `web/paste.js` finds the design in what comes back. A new design field goes in the prompt too.
 - `airflow.py` makes the airflow pictures. They never decide a label, and they must stay hidden when the wing is stalled.
 - `flight.py` gives the flying game its numbers (`web/fly.html`, `game.js`). `web/flight.js` adds those forces up through time: the one place JavaScript does physics. `web/trials.js` runs fixed tests in that motion for the Compare page (`compare.html`). The game and the tests never decide or change a label, and anything estimated goes in its `guesses` list.
 - The web page is `web/` (plain HTML, CSS and JavaScript, no framework). `aeronot/api.py` is its only way into the engine. `web/worker.js` runs the engine in Pyodide off the main thread. The checker page never calculates an aerodynamic number itself.
