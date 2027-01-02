@@ -188,7 +188,7 @@ Short sprints. Each one ends with something usable.
 - [x] A Licences page with the text for everything the site serves: Pyodide, Python, CasADi (LGPL), the Python packages and the typeface
 - [x] The build stops if a package has no licence text, or if one is not on the page
 
-## Sprint 26: the stall (0.22, this version)
+## Sprint 26: the stall (0.22, done)
 
 - [x] 78 airfoils from all six volumes of the UIUC tests compared with the model, up from 8. The old low end above Re 125,000 (10% down) was too narrow: Avistar, BE50 and PT-40 are 13 to 16% down
 - [x] An airfoil that was in the tests uses its own result. The very cambered ones no longer widen the range for the others
@@ -196,11 +196,17 @@ Short sprints. Each one ends with something usable.
 - [x] Seven bare wings from NACA TN 1270 added as evidence
 - [x] The label of every example is the same as before. On the same 510 random designs, the gust check now gives a certain answer for 173 instead of 111. Nearly all of the difference is designs that are now Dynamic for certain, because the best guess is lower. Designs that pass everything for certain stay about the same (18, before 19)
 
+## Sprint 27: model-size wings (0.22.1, this version)
+
+- [x] 21 results from four small wings (Virginia Tech, 1985) compared with the stall range. All are inside it, and none were used to set it
+- [x] A warning for designs that stall below a Reynolds number of 100,000, where one of those wings lost a third of its lift at once. No label changes
+
 ## Next: make the ranges narrower again, with evidence
 
 Which range costs the most now? Of the same 510 random designs, 173 pass every check but thrust on the best guess, and 18 pass for certain. Halving the pitch ranges makes that 29, the sideways ones 29, the stall ones 25, and all of them 75. Random designs often sit near a line, so this ranks the ranges. It is not a pass rate.
 
-- [ ] Stall: whole wings of model size. All we have are large ones and one drone
+- [ ] Stall: model-size wings with more airfoils. The four we have all use the same one
+- [ ] Stall below a Reynolds number of 100,000: which airfoils lose their lift at once, and how still does the air have to be
 - [ ] Why the Ultra Stick 120 is less stable than the formulas say: slowed air behind the body, or the assumed balance point
 - [ ] More measured aircraft, above all small ones with slim bodies
 - [ ] Trim (one aircraft so far) and induced drag

@@ -52,7 +52,8 @@ Two checks rest on the stall: cruise speed / stall speed, and lift left in a gus
 - **The range.** An airfoil may be 11% lower or 12% higher than that, and a whole wing 10% either way. The two have nothing to do with each other, so they are combined as the root of the sum of their squares: 15% each way, or about 7% in stall speed.
 - **Your airfoil may have its own range.** 78 airfoils were in the University of Illinois tests. They use their own result, give or take 6% (or their own spread, if it is wider), which narrows the total to about 12%.
 - **Very cambered airfoils** (more than 6% of the chord, such as the S1223) can lose a third of the lift the model promises when they fly slowly. Below a Reynolds number of about 125,000 they get a lower best guess and a wider range.
-- **How well it matches.** The range covers all seven bare wings of NACA TN 1270 and both aircraft we have a measurement for ([WHOLE_AIRCRAFT.md](WHOLE_AIRCRAFT.md)). The airfoil tests are in [VALIDATION.md](VALIDATION.md).
+- **How well it matches.** The range covers all seven bare wings of NACA TN 1270 and both aircraft we have a measurement for, which were used to set it. It also covers 21 results from four model-size wings that were not used ([WHOLE_AIRCRAFT.md](WHOLE_AIRCRAFT.md)). Those wings had 2 to 9% more lift than our best guess. The airfoil tests are in [VALIDATION.md](VALIDATION.md).
+- **Very small, slow wings.** In very still air, one wing suddenly lost a third of its lift below a Reynolds number of 95,000. The range does not cover that, so a design that stalls below 100,000 gets a warning. The label does not change, because the same airfoil kept its lift in an ordinary tunnel (OURS).
 - **Not covered:** a rough or badly built wing. A rough strip near the front edge cost 3% of the lift in the middle case, and 20% in the worst one.
 
 ## How the nose moves after a bump
@@ -170,7 +171,7 @@ The 80% line for straightening. The upper static margin line of 30, the 3 m/s gu
 
 ## Sources
 
-- Stall: R. Neely, T. Bollech, G. Westrick and R. Graham, [NACA TN 1270](https://ntrs.nasa.gov/citations/19930081871), 1947, and the [UIUC Low-Speed Airfoil Tests](https://m-selig.ae.illinois.edu/pd.html), volumes 1 to 6
+- Stall: R. Neely, T. Bollech, G. Westrick and R. Graham, [NACA TN 1270](https://ntrs.nasa.gov/citations/19930081871), 1947, and the [UIUC Low-Speed Airfoil Tests](https://m-selig.ae.illinois.edu/pd.html), volumes 1 to 6. Model-size wings: A. Abtahi, [Virginia Tech dissertation](http://hdl.handle.net/10919/52330), 1985
 - MIL-F-8785C, *Flying Qualities of Piloted Airplanes*. Summary of the levels: [MathWorks](https://www.mathworks.com/help/aeroblks/flying-quality-analysis-for-6dof-de-havilland-beaver-airframe.html)
 - MIT OpenCourseWare 16.01 Unified Engineering, [Lab 8 notes](https://ocw.mit.edu/courses/16-01-unified-engineering-i-ii-iii-iv-fall-2005-spring-2006/ffbff8a4985ee6ea819afb90c40834e3_spl8.pdf)
 - *Pitch Dynamics of Unmanned Aerial Vehicles*, [Utah State University](https://digitalcommons.usu.edu/cgi/viewcontent.cgi?article=1089&context=mae_facpub), which reports early flight tests by Foster and Bowman

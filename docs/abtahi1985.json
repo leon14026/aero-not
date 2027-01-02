@@ -1,0 +1,36 @@
+{
+ "source": "A. A. Abtahi, Aspect Ratio Effects on Wings at Low Reynolds Numbers, PhD dissertation, Virginia Polytechnic Institute, 1985, http://hdl.handle.net/10919/52330",
+ "note": "Plain rectangular wings, 5 in chord, FX 63-137-ESM airfoil, in a tunnel with very still air (0.02% turbulence). Highest measured point in figures 4.2, 4.6b and 4.12 to 4.16, read off the plots to about 0.02. The thesis's summary, figure 4.21, is drawn about 7% higher than these points.",
+ "airfoil": "fx63137",
+ "chord_m": 0.127,
+ "rows": [
+  {"aspect_ratio": 4, "reynolds": 80000, "cl_max": 1.38},
+  {"aspect_ratio": 10, "reynolds": 95000, "cl_max": 1.55},
+  {"aspect_ratio": 4, "reynolds": 100000, "cl_max": 1.42},
+  {"aspect_ratio": 6, "reynolds": 100000, "cl_max": 1.48},
+  {"aspect_ratio": 8, "reynolds": 100000, "cl_max": 1.45},
+  {"aspect_ratio": 10, "reynolds": 100000, "cl_max": 1.47},
+  {"aspect_ratio": 4, "reynolds": 150000, "cl_max": 1.46},
+  {"aspect_ratio": 6, "reynolds": 150000, "cl_max": 1.51},
+  {"aspect_ratio": 8, "reynolds": 150000, "cl_max": 1.53},
+  {"aspect_ratio": 10, "reynolds": 150000, "cl_max": 1.54},
+  {"aspect_ratio": 4, "reynolds": 200000, "cl_max": 1.44},
+  {"aspect_ratio": 6, "reynolds": 200000, "cl_max": 1.49},
+  {"aspect_ratio": 8, "reynolds": 200000, "cl_max": 1.53},
+  {"aspect_ratio": 10, "reynolds": 200000, "cl_max": 1.53},
+  {"aspect_ratio": 4, "reynolds": 250000, "cl_max": 1.44},
+  {"aspect_ratio": 6, "reynolds": 250000, "cl_max": 1.5},
+  {"aspect_ratio": 8, "reynolds": 250000, "cl_max": 1.5},
+  {"aspect_ratio": 10, "reynolds": 250000, "cl_max": 1.51},
+  {"aspect_ratio": 4, "reynolds": 300000, "cl_max": 1.43},
+  {"aspect_ratio": 6, "reynolds": 300000, "cl_max": 1.5},
+  {"aspect_ratio": 8, "reynolds": 300000, "cl_max": 1.47}
+ ],
+ "collapsed": {
+  "note": "The same wing of aspect ratio 10 at two slightly lower speeds, figure 4.6b.",
+  "rows": [
+   {"aspect_ratio": 10, "reynolds": 90000, "cl_max": 1.01},
+   {"aspect_ratio": 10, "reynolds": 92000, "cl_max": 1.01}
+  ]
+ }
+}

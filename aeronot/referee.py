@@ -85,7 +85,9 @@ def measure(d):
     v, vs = d["cruise_speed_ms"], n["stall_speed_ms"]
     lift_low, lift_high = n["cl_max_low"] / n["cl_max"], n["cl_max_high"] / n["cl_max"]
     vs_low, vs_high = vs / math.sqrt(lift_high), vs / math.sqrt(lift_low)
-    add("speed_ratio", "Cruise speed vs stall speed", "x", v / vs_high, v / vs, v / vs_low)
+    add("speed_ratio", "Cruise speed vs stall speed", "x", v / vs_high, v / vs, v / vs_low,
+        note="" if n["reynolds_stall"] >= rules.RE_FRAGILE else "This wing is very small and slow when it stalls. In very still air, one tested wing "
+        "like that suddenly lost a third of its lift, and the range does not cover that. Keep extra speed in hand, or use a longer chord.")
     if d["requirements.max_stall_speed_ms"] is not None:
         add("stall_speed", "Stall speed", "m/s", vs_low, vs, vs_high)
     cl_gust = n["cl_cruise"] + n["lift_slope_per_deg"] * math.degrees(
